@@ -4,6 +4,8 @@ import { DESIGN_DIAGRAMS } from "@/lib/learn/design-diagrams";
 import { PRIMERS, primerMeta, type Primer } from "@/lib/learn/primers";
 import { ESTIMATION_META, makeDrill } from "@/lib/learn/estimation";
 import { MC_PROBLEMS } from "@/lib/mc/problems";
+import { SQL_QUESTIONS, sqlMeta } from "@/lib/sql/questions";
+import { SQL_SCHEMA_BY_SLUG } from "@/lib/sql/schemas";
 import { LLD_LESSONS, lldLessonMeta } from "@/lib/learn/lld-lessons";
 import { MC_TEST_INPUTS } from "@/lib/mc/test-inputs";
 import { mcMeta } from "@/lib/mc/meta";
@@ -73,6 +75,11 @@ export function allContent(): RegistryItem[] {
       has("Content with code", l.sections.length >= 1 && l.sections.some((s) => s.code || (s.before && s.after)) || l.group === "principles", "Needs at least one code sketch"),
       has("Traps", l.pitfalls.length >= 2, "Needs ≥2 traps"),
       has("Linked cases exist", l.cases.length >= 1 && l.cases.every((s) => DESIGN_CASES.some((c) => c.slug === s)), `Unknown case in: ${l.cases.join(", ")}`),
+    ] })),
+    ...SQL_QUESTIONS.map((x) => ({ meta: sqlMeta(x), title: `SQL: ${x.title}`, href: `/fundamentals/sql/${x.slug}`, checks: [
+      has("Prompt and reference query", x.prompt.length > 20 && /select/i.test(x.reference), "Missing prompt or reference"),
+      has("Indexing follow-up", x.index.q.length > 10 && x.index.a.length > 10, "Needs an indexing question and answer"),
+      has("Schema exists", Boolean(SQL_SCHEMA_BY_SLUG[x.schema]), "Unknown schema"),
     ] })),
     { meta: ESTIMATION_META, title: "Estimation trainer (drill templates)", href: "/system-design/estimation", checks: estimationChecks() },
     ...PRIMERS.map((p) => ({ meta: primerMeta(p), title: p.title, href: `/system-design/primers/${p.slug}`, checks: primerChecks(p) })),

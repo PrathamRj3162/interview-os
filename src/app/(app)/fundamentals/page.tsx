@@ -41,6 +41,10 @@ export default async function FundamentalsPage() {
           );
         })}
       </ul>
+      <div className="grid gap-3 sm:grid-cols-2" data-testid="fundamentals-tools">
+        <Link href="/fundamentals/sql" className="block rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60"><p className="font-medium">SQL lab</p><p className="mt-1 text-xs text-muted">Write real queries — joins, GROUP BY, nth-highest, window functions, CTEs — against seeded databases in your browser.</p></Card></Link>
+        <Link href="/fundamentals/learn" className="block rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60"><p className="font-medium">Lessons, explain-it and predict-the-output</p><p className="mt-1 text-xs text-muted">Short lessons with 30-second answers, plus spoken-style answers graded on key points and code-output puzzles in Java, JS, Python and C++.</p></Card></Link>
+      </div>
       <Card className="text-sm">Want to be asked out loud? <Link href="/interview/new?kind=fundamentals" className="text-accent underline">Start a CS fundamentals interview</Link> — the interviewer moves between these areas and probes deeper where you&apos;re strong.</Card>
     </div>
   );
