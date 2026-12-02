@@ -27,14 +27,21 @@ async function login(page: Page) {
 
 /** Answers three times on the mock AI, then ends the round and waits for the report. */
 async function finishInterview(page: Page) {
+  const transcript = page.getByRole("region", { name: "Interview transcript" });
+  // Wait for the interviewer's opening before answering.
+  await expect(transcript).toContainText(/\w{3,}/, { timeout: 30_000 });
   for (const a of [
     "I owned the checkout service when latency doubled during a sale, so I profiled the slow queries first.",
     "I added an index and a cache for the product lookups, and I convinced the team to ship it behind a flag.",
     "Latency fell by forty percent within two weeks and I wrote a runbook so others could repeat it.",
   ]) {
     await expect(page.getByLabel("Your answer")).toBeEnabled({ timeout: 30_000 });
+    await expect(transcript.locator("p, div").filter({ hasText: /\S/ }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByLabel("Your answer").fill(a);
     await page.getByRole("button", { name: "Send", exact: true }).click();
+    // The answer is saved once it shows in the transcript; then wait for the interviewer's reply to finish.
+    await expect(transcript.getByText(a.slice(0, 40))).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("Your answer")).toHaveValue("", { timeout: 30_000 });
   }
   await expect(page.getByLabel("Your answer")).toBeEnabled({ timeout: 30_000 });
   await page.getByRole("button", { name: "End", exact: true }).click();
