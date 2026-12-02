@@ -119,7 +119,7 @@ test("write-the-tests round: tests are checked against planted bugs and scored",
   expect((iv!.format as { slug: string }).slug).toBeTruthy();
   const tw = page.getByTestId("test-writing");
   await expect(tw).toBeVisible();
-  await tw.getByLabel(/Your tests/).fill("# first a bad line\nnot json => 1");
+  await tw.getByRole("textbox", { name: /Your tests/ }).fill("# first a bad line\nnot json => 1");
   await tw.getByRole("button", { name: "Check my tests" }).click();
   await expect(tw.getByTestId("tw-summary")).toContainText("0 valid tests");
   await expect(tw).toContainText("Line 2:");
