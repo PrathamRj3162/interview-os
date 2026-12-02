@@ -83,3 +83,35 @@ test("aptitude and work-style practice are checked on the server with worked exp
   await ws.locator("label").first().click();
   await expect(ws.getByRole("status")).toContainText(/Correct|Not quite/);
 });
+
+test("an abandoned attempt is auto-submitted by the server: the hub never shows an expired test as running", async ({ page }) => {
+  await login(page);
+  await page.goto("/oa");
+  await page.getByTestId("preset-e2e-mini").getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/oa\/[0-9a-f-]{36}$/);
+  const attemptId = page.url().split("/").pop()!;
+  // Leave the page and move the clock: the first section started an hour ago, so every section has run out.
+  await page.goto("/dashboard");
+  const { data } = await admin().from("oa_attempts").select("sections").eq("id", attemptId).single();
+  const sections = (data!.sections as { startedAt?: string }[]).map((s, i) => (i === 0 ? { ...s, startedAt: new Date(Date.now() - 3600_000).toISOString() } : s));
+  await admin().from("oa_attempts").update({ sections }).eq("id", attemptId);
+  await page.goto("/oa");
+  await expect(page.getByText(/in progress/)).toHaveCount(0);
+  const { data: after } = await admin().from("oa_attempts").select("status").eq("id", attemptId).single();
+  expect(after!.status).toBe("completed");
+});
+
+test("End now finishes every remaining section and opens the result", async ({ page }) => {
+  await login(page);
+  await page.goto("/oa");
+  await page.getByTestId("preset-e2e-mini").getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/oa\/[0-9a-f-]{36}$/);
+  const attemptId = page.url().split("/").pop()!;
+  await page.goto("/oa");
+  await expect(page.getByText(/auto-submits at/)).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("end-oa").click();
+  await expect(page).toHaveURL(new RegExp(`/oa/${attemptId}/result$`), { timeout: 30_000 });
+  const { data } = await admin().from("oa_attempts").select("status").eq("id", attemptId).single();
+  expect(data!.status).toBe("completed");
+});

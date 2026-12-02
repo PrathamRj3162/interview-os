@@ -51,6 +51,19 @@ export async function submitOaSection(id: string, idx: number, mcq: Record<strin
   return { done: row.status === "completed", current: row.current_section };
 }
 
+/** Ends the whole assessment now: submits the current section with its saved answers and every later section blank. */
+export async function endOa(id: string) {
+  const a = await own(id);
+  if (!a) redirect("/oa");
+  let row = await settle(a.row, a.preset);
+  for (let guard = 0; guard < 20 && row.status === "in_progress"; guard++) {
+    const next = await submitSection(row, a.preset, row.current_section, undefined, false);
+    if (next.status === row.status && next.current_section === row.current_section) break; // lost a race; the page reload shows the truth
+    row = next;
+  }
+  redirect(row.status === "completed" ? `/oa/${id}/result` : "/oa");
+}
+
 /** Counts a tab or window switch during the exam. Visible only to the candidate on their own result page. */
 export async function noteTabSwitch(id: string) {
   const a = await own(id);

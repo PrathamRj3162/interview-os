@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getPreset } from "@/lib/oa/presets";
+import { loadAttempt as loadOaAttempt, settle as settleOa } from "@/lib/oa/server";
 import { buildPlan, overallPct, type PublicSection, type SectionResult } from "@/lib/oa/engine";
 import { loadGate } from "@/lib/content/gate";
 import { aptitudeMeta } from "@/lib/aptitude/generators";
@@ -67,7 +68,14 @@ async function outcomeOf(r: LoopRound): Promise<RoundOutcome | null> {
   if (!r.ref) return null;
   const admin = createAdminClient();
   if (r.type === "oa") {
-    const { data } = await admin.from("oa_attempts").select("status, sections, results").eq("id", r.ref).maybeSingle();
+    const { data } = await admin.from("oa_attempts").select("user_id, status, sections, results").eq("id", r.ref).maybeSingle();
+    if (data?.status === "in_progress") {
+      // The OA timer runs on the server: an attempt whose time ran out is auto-submitted here, so the loop moves on.
+      const a = await loadOaAttempt(r.ref, data.user_id);
+      const row = a ? await settleOa(a.row, a.preset) : null;
+      if (row?.status !== "completed") return null;
+      return oaOutcome(overallPct(row.sections, row.results));
+    }
     if (data?.status !== "completed") return null;
     return oaOutcome(overallPct(data.sections as PublicSection[], data.results as Record<string, SectionResult>));
   }

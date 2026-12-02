@@ -7,16 +7,21 @@ import { requireUser } from "@/lib/supabase/server";
 import { getPack, packSlugs } from "@/lib/ai-round/grade";
 import { startAiRound } from "@/app/actions/ai-round";
 import { STACKS, type Stack } from "@/lib/ai-round/types";
+import { deadlineOf, GRACE_MS } from "@/lib/ai-round/server";
 
 export const metadata: Metadata = { title: "AI-assisted round" };
 export const dynamic = "force-dynamic";
+/** Request time (server components render once per request). */
+const requestNow = () => Date.now();
 
 /** Repo bug-fix rounds with an optional assistant — the format some companies now use in online assessments. */
 export default async function AiRoundHub({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { supabase } = await requireUser();
   const { error } = await searchParams;
-  const { data: attempts } = await supabase.from("ai_round_attempts").select("id, pack_slug, mode, status, result, started_at").order("started_at", { ascending: false }).limit(20);
+  const { data: attempts } = await supabase.from("ai_round_attempts").select("id, pack_slug, mode, status, result, started_at, duration_s").order("started_at", { ascending: false }).limit(20);
   const open = (attempts ?? []).find((a) => a.status === "in_progress");
+  // Past its deadline the round is over; grading it (on the judge) happens when it is opened, not on this page.
+  const timedOut = open ? requestNow() > deadlineOf(open) + GRACE_MS : false;
   // Your pace per stack: minutes used ÷ bugs fixed, over completed official rounds (none yet → nothing shown).
   const pace: Partial<Record<Stack, { minutes: number; fixed: number; rounds: number }>> = {};
   for (const a of attempts ?? []) {
@@ -34,7 +39,9 @@ export default async function AiRoundHub({ searchParams }: { searchParams: Promi
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <p className="text-sm" data-testid="stack-advice"><strong>Pick the stack you can debug without docs.</strong> The stack is locked once you start (as reported for some online assessments) — switching means a new round. Candidates who picked a framework they don&apos;t use daily report losing most of the hour to it.</p>
-      {open && <Card className="flex items-center gap-3 border-accent"><p className="text-sm">You have a round in progress. Its timer keeps running.</p><Link href={`/ai-round/${open.id}`} className="ml-auto text-sm font-medium text-accent underline">Resume</Link></Card>}
+      {open && (timedOut
+        ? <Card className="flex items-center gap-3 border-warning" data-testid="ai-time-up"><p className="text-sm">Your last round&apos;s time ran out. It is graded with your last autosave when you open it.</p><Link href={`/ai-round/${open.id}/report`} className="ml-auto text-sm font-medium text-accent underline">See the grade</Link></Card>
+        : <Card className="flex items-center gap-3 border-accent"><p className="text-sm">You have a round in progress. Its timer keeps running — it auto-submits at <strong className="font-mono">{new Date(deadlineOf(open)).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}</strong>.</p><Link href={`/ai-round/${open.id}`} className="ml-auto text-sm font-medium text-accent underline">Resume</Link></Card>)}
       <div className="grid gap-4 md:grid-cols-2">
         {packSlugs().map((slug) => {
           const p = getPack(slug)!;
