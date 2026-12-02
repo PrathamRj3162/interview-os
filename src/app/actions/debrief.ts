@@ -14,7 +14,10 @@ export async function saveReportFeedback(raw: z.input<typeof fb>) {
   if (!user) return { ok: false };
   const { data: iv } = await supabase.from("mock_interviews").select("id").eq("id", parsed.data.id).maybeSingle();
   if (!iv) return { ok: false };
-  const { error } = await supabase.from("report_feedback").upsert({ user_id: user.id, interview_id: parsed.data.id, accurate: parsed.data.accurate, note: parsed.data.note }, { onConflict: "user_id,interview_id" });
+  // Users may only update `accurate` and `note` (column grants), so update first and insert when there's no row yet.
+  const { data: updated } = await supabase.from("report_feedback").update({ accurate: parsed.data.accurate, note: parsed.data.note }).eq("interview_id", parsed.data.id).eq("user_id", user.id).select("id");
+  if (updated?.length) return { ok: true };
+  const { error } = await supabase.from("report_feedback").insert({ user_id: user.id, interview_id: parsed.data.id, accurate: parsed.data.accurate, note: parsed.data.note });
   return { ok: !error };
 }
 

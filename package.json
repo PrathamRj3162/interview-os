@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "predev": "node scripts/copy-excalidraw-assets.mjs",
-    "prebuild": "node scripts/copy-excalidraw-assets.mjs"
+    "prebuild": "node scripts/copy-excalidraw-assets.mjs",
+    "eval:reports": "tsx --conditions=react-server scripts/eval-reports.mts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -49,6 +50,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.20.6",
     "typescript": "^5",
     "vitest": "^4.1.12"
   }

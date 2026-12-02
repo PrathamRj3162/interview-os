@@ -64,3 +64,20 @@ describe("drill validation", () => {
     expect(out.map((d) => d.href)).toEqual(["/dsa/two-sum", "/interview/new", "/fundamentals/learn/os-processes"]);
   });
 });
+
+import { CALIBRATION, agreement } from "@/lib/evals";
+describe("calibration set", () => {
+  it("40 original cases with ≥3 answers each, spread across every level and round family", () => {
+    expect(CALIBRATION).toHaveLength(40);
+    expect(new Set(CALIBRATION.map((c) => c.id)).size).toBe(40);
+    for (const c of CALIBRATION) expect(c.turns.length, c.id).toBeGreaterThanOrEqual(3);
+    const by = (l: string) => CALIBRATION.filter((c) => c.intended === l).length;
+    for (const l of ["strong_hire", "hire", "lean_hire", "lean_no", "no_hire"]) expect(by(l), l).toBeGreaterThanOrEqual(5);
+    const kinds = (k: string[]) => CALIBRATION.filter((c) => k.includes(c.kind)).length;
+    expect(kinds(["dsa"])).toBe(12); expect(kinds(["hld"])).toBe(8); expect(kinds(["behavioral"])).toBe(8); expect(kinds(["fundamentals"])).toBe(6); expect(kinds(["lld", "hr"])).toBe(6);
+  });
+  it("agreement metrics", () => {
+    const m = agreement([{ intended: "hire", predicted: "hire" }, { intended: "hire", predicted: "strong_hire" }, { intended: "no_hire", predicted: "lean_hire" }, { intended: "lean_no", predicted: null }]);
+    expect(m).toMatchObject({ n: 4, exact: 25, within1: 50, over: 50, noVerdict: 1, passes: false });
+  });
+});
