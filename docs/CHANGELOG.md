@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 — 2026-12-02 · CS fundamentals v2 (Phase C)
+- **Lessons:** 93 short pages — OS, DBMS, networks and OOP (12 each), plus Java (12), Spring Boot (5), JavaScript (8), Python (6), C++ (6) and backend & web basics (8). Each has the concept, a small diagram, a 30-second interview answer, three likely follow-ups and the traps.
+- **Explain it (150 prompts):** type or speak a short answer; it's graded on 3–8 key points. The AI may only credit a point by quoting your answer, the quote is checked in code, and the score is computed in code. Missed points become revision cards.
+- **SQL lab (100 questions):** five seeded databases running as Postgres in your browser (PGlite in a worker, loaded from jsDelivr). Your result set is compared with a reference query's (any correct query passes); every query runs inside a rolled-back transaction. Joins, GROUP BY/HAVING, nth-highest, duplicates, window functions, CTEs, correlated subqueries, dates and NULL traps, each with an indexing follow-up. CI runs every reference.
+- **Predict the output (100):** 25 snippets each in Java, JavaScript, Python and C++; every expected output was verified by running the code, answers are checked on the server.
+- **MCQs 100 → 250:** six new quiz topics (Java, JavaScript, Python, C++, Spring Boot, backend).
+- **CS fundamentals interview:** questions come from the approved lesson bank (2 each from OS/DBMS/networks/OOP plus your language track); the report shows key points covered per question with your quotes, and misses become cards.
+- Also: sign-out on every signed-in page and Unicode-safe names; releases now deploy only committed code.
+
 ## 0.12.0 — 2026-11-28 · Machine coding round and LLD lab (Phase B)
 - **Machine coding round** (110 min = 90 build + 20 review, or 60): build a working multi-file command-line app in Java, Python, JavaScript or C++. Requirements panel, file tree with tabs, custom runs and a Submit against hidden tests (the sample plus core tests, and the extension tests once revealed). The interviewer acts as the product owner during the build and reviews your frozen code afterwards.
 - **Server clock:** at two-thirds of the build the server snapshots your saved files (a server-only column) and reveals one new requirement; at the end of the build the code is frozen for the review.

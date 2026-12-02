@@ -20,6 +20,7 @@ Mutations are Next.js Server Actions (POST, same-origin, CSRF-protected by Next'
 | markAttempted | app/actions/learn.ts | kind, slug | Unlocks a design case's reference (self-reported) |
 | gradePrimer | app/actions/learn.ts | slug, answers[] | Server-graded primer checks; all correct = studied |
 | gradeDesignDrill | app/actions/design-drill.ts | items[{slug, answer}] | Key points credited only with quotes verified in code; misses → flashcards; one AI request |
+| gradeExplain / checkPredict | app/actions/explain.ts | id, answer | Explain-it key points (verified quotes; misses → cards) · predict-the-output checked on the server |
 | deleteAccount | app/actions/profile.ts | confirm="DELETE" | Service role; deletes user (cascade) then storage |
 
 Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?db=1` adds `roundTripsMs` from three `ping()` calls. `POST /api/csp-report` collects CSP violation reports (logged, no body stored). `GET /auth/callback` → email confirm / recovery.

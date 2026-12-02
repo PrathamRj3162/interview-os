@@ -35,7 +35,8 @@ A free, resume-aware SDE interview-prep platform. Upload your resume, see which 
 | **Notifications** (in-app bell: reports, tasks due, streak at risk, decay, achievements) and an **opt-in public profile** (`/u/handle`, noindex, server-verified stats) | ✅ |
 | Resume checks include bullet length (5–30 words) and dates (one format, valid ranges, newest first, Expected for future) | ✅ |
 | **DSA academy**: 206 problems with filters and solved status, 13 original pattern guides (when to use, template, pitfalls), one-click practice | ✅ |
-| **CS fundamentals**: 100 original questions (OS, DBMS, networks, OOP) graded on the server with options in random order, explanations, accuracy per topic; misses become flashcards | ✅ |
+| **CS fundamentals v2**: 93 lessons (OS, DBMS, networks, OOP, Java, Spring, JS, Python, C++, backend) with 30-second answers; 150 explain-it prompts graded on quoted key points; a 100-question SQL lab running Postgres in the browser; 100 verified predict-the-output puzzles; 250 MCQs; a fundamentals interview scored on key points | ✅ |
+| **CS fundamentals (v1)**: 100 original questions (OS, DBMS, networks, OOP) graded on the server with options in random order, explanations, accuracy per topic; misses become flashcards | ✅ |
 | **Revision**: SM-2 spaced-repetition flashcards from quiz misses, interview reports or your own | ✅ |
 | **Study planner**: a week planned from your measured gaps within your daily time, with the reason for each task; add/complete/delete tasks | ✅ |
 | **System design lab v2**: 24 cases (20 HLD + 4 LLD) with SDE-1/SDE-2 variants, must-cover checklists, curveballs, common mistakes and reference diagrams (unlocked after you attempt the case); 25 building-block primers; an estimation trainer; a 15-minute design fundamentals drill | ✅ |
