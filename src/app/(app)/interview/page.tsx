@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { KINDS, PERSONAS, type KindId, type PersonaId } from "@/lib/interview/config";
 import { getPrefs } from "@/lib/prefs";
 import { copy } from "@/lib/copy";
+import { interviewTimedOut } from "@/lib/interview/timing";
 
 export const metadata: Metadata = { title: "Mock interviews" };
 
@@ -27,7 +28,7 @@ export default async function InterviewsPage() {
   const { vibe } = await getPrefs();
   const { data: rows } = await supabase
     .from("mock_interviews")
-    .select("id, kind, persona, difficulty, mode, status, overall_score, started_at, verdict:report->verdict->>label")
+    .select("id, kind, persona, difficulty, mode, status, overall_score, started_at, duration_min, verdict:report->verdict->>label")
     .order("started_at", { ascending: false })
     .limit(50);
   const scored = (rows ?? []).filter((r) => r.status === "completed" && r.overall_score != null).slice(0, 10).reverse();
@@ -67,7 +68,8 @@ export default async function InterviewsPage() {
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
           {rows.map((r) => {
-            const s = statusLabel[r.status] ?? { label: r.status, tone: "neutral" as const };
+            // Past its time limit: the round is closed; opening it builds the report.
+            const s = r.status === "in_progress" && interviewTimedOut(r) ? { label: "Time up · open for report", tone: "warning" as const } : statusLabel[r.status] ?? { label: r.status, tone: "neutral" as const };
             const href = r.status === "completed" ? `/interview/${r.id}/report` : `/interview/${r.id}`;
             return (
               <li key={r.id}>

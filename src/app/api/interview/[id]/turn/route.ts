@@ -1,3 +1,4 @@
+import { interviewTimedOut, TIME_UP_MESSAGE } from "@/lib/interview/timing";
 import { PROBLEMS } from "@/lib/dsa/bank";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -78,6 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const [iv, turnsLoaded, events] = await Promise.all([loadInterview(supabase, id), loadTurns(supabase, id), loadEvents(supabase, id)]);
   if (!iv) return NextResponse.json({ error: "Interview not found" }, { status: 404 });
   if (iv.status !== "in_progress") return NextResponse.json({ error: "This interview has ended." }, { status: 409 });
+  if (interviewTimedOut(iv)) return NextResponse.json({ error: TIME_UP_MESSAGE, timeUp: true }, { status: 409 });
   let turns = turnsLoaded;
 
   const admin = createAdminClient();

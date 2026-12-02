@@ -1,3 +1,4 @@
+import { interviewClosesAt } from "@/lib/interview/timing";
 import { CASE_BY_SLUG } from "@/lib/learn/design";
 import { fundamentalsPromptFor } from "@/lib/learn/lessons/server";
 import { filesAsText, mcContextFor, type McWorkspace } from "@/lib/mc/server";
@@ -72,7 +73,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ status: "abandoned", message: "No answers were given, so there's nothing to evaluate." });
   }
 
-  const endedAt = iv.ended_at ?? new Date().toISOString();
+  // A round left open past its time ends when it closed, not when the report was finally requested.
+  const endedAt = iv.ended_at ?? new Date(Math.min(Date.now(), interviewClosesAt(iv))).toISOString();
   const lock = await own()
     .update({ status: "evaluating", ended_at: endedAt })
     .eq("id", id).eq("user_id", user.id).in("status", ["in_progress", "evaluation_failed"])

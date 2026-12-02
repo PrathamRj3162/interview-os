@@ -1,3 +1,4 @@
+import { interviewTimedOut, TIME_UP_MESSAGE } from "@/lib/interview/timing";
 import { NextResponse } from "next/server";
 import { getCurrentUser, createAdminClient } from "@/lib/supabase/server";
 import { loadInterview } from "@/lib/interview/server";
@@ -14,6 +15,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   const iv = await loadInterview(supabase, id);
   if (!iv || iv.kind !== "dsa_pair") return NextResponse.json({ error: "Not a two-problem round" }, { status: 404 });
   if (iv.status !== "in_progress") return NextResponse.json({ error: "This interview has ended." }, { status: 409 });
+  if (interviewTimedOut(iv)) return NextResponse.json({ error: TIME_UP_MESSAGE, timeUp: true }, { status: 409 });
   const f = iv.format as PairFormat | null;
   if (!f || f.index !== 0) return NextResponse.json({ ok: true, already: true });
   const next = getProblem(f.slugs[1]);

@@ -1,3 +1,4 @@
+import { interviewTimedOut, TIME_UP_MESSAGE } from "@/lib/interview/timing";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createAdminClient, getCurrentUser } from "@/lib/supabase/server";
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const mc = mcContextFor(iv);
   if (!mc) return NextResponse.json({ error: "This interview has no machine coding problem." }, { status: 400 });
   if (iv.status !== "in_progress") return NextResponse.json({ error: "This interview has ended." }, { status: 409 });
+  if (interviewTimedOut(iv)) return NextResponse.json({ error: TIME_UP_MESSAGE, timeUp: true }, { status: 409 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });

@@ -21,6 +21,7 @@ import { boardText, type BoardElement } from "@/lib/interview/board";
 import { DESIGN_PHASES, DESIGN_PHASE_LABELS, type DesignPhase } from "@/lib/interview/design-phases";
 import { Whiteboard } from "./whiteboard";
 import { McWorkspace, type McInit } from "@/components/mc/mc-workspace";
+import { OVERTIME_GRACE_S } from "@/lib/interview/timing";
 
 type Turn = { id: number; role: "interviewer" | "candidate"; content: string; code?: string | null };
 
@@ -363,6 +364,13 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
     setEnding("failed"); setEndMsg("The report is taking longer than expected. Refresh this page in a minute.");
   };
 
+  // Hard time limit: after the timer hits zero there is a short grace period to finish the current answer, then the
+  // round closes and the report is built (the server refuses new turns from then on). Also ends a round reopened late.
+  const endRef = useRef(end);
+  useEffect(() => { endRef.current = end; });
+  const timeUp = remaining <= -OVERTIME_GRACE_S;
+  useEffect(() => { if (timeUp && !ending) void endRef.current(); }, [timeUp, ending]);
+
   // Global shortcuts: Space (hold) = push-to-talk when not typing, Esc = pause/resume, ? = cheat-sheet.
   const pttRef = useRef(false);
   useEffect(() => {
@@ -449,6 +457,11 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
           {(net === "thinking" || tts.speaking || mic.state === "listening") && <span className="mr-1.5 inline-block size-1.5 animate-pulse rounded-full bg-current" aria-hidden />}
           {status}
         </Badge>
+        {remaining <= 0 && (
+          <p role="alert" data-testid="time-up" className="basis-full rounded-lg border border-danger/40 bg-danger/10 px-3 py-1.5 text-sm text-danger">
+            Time&apos;s up. Finish your answer — the interview closes in {fmt(Math.max(0, remaining + OVERTIME_GRACE_S))} and your report is built automatically.
+          </p>
+        )}
       </div>
   );
   const transcriptEl = (

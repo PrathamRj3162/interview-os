@@ -1,4 +1,5 @@
 import "server-only";
+import { interviewTimedOut, TIME_UP_MESSAGE } from "@/lib/interview/timing";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/supabase/server";
@@ -19,5 +20,6 @@ export async function loadDsaRoute(id: string) {
   const dsa = dsaContextFor(iv);
   if (!dsa) return { error: NextResponse.json({ error: "This interview has no coding problem." }, { status: 400 }) } as const;
   if (iv.status !== "in_progress") return { error: NextResponse.json({ error: "This interview has ended." }, { status: 409 }) } as const;
+  if (interviewTimedOut(iv)) return { error: NextResponse.json({ error: TIME_UP_MESSAGE, timeUp: true }, { status: 409 }) } as const;
   return { supabase, user, iv, dsa } as const;
 }

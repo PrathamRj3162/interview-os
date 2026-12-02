@@ -1,3 +1,4 @@
+import { interviewTimedOut, TIME_UP_MESSAGE } from "@/lib/interview/timing";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/supabase/server";
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!iv) return NextResponse.json({ error: "Interview not found" }, { status: 404 });
   if (!["hld", "lld"].includes(iv.kind)) return NextResponse.json({ error: "This round has no whiteboard." }, { status: 400 });
   if (iv.status !== "in_progress") return NextResponse.json({ error: "This interview has ended." }, { status: 409 });
+  if (interviewTimedOut(iv)) return NextResponse.json({ error: TIME_UP_MESSAGE, timeUp: true }, { status: 409 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid board" }, { status: 400 });
