@@ -43,7 +43,7 @@ for (const [i, c] of cases.entries()) {
   if (lastErr) rows.push({ id: c.id, kind: c.kind, intended: c.intended, predicted: null, overall: null, audit: 0, note: c.note, error: lastErr.slice(0, 200) });
   const r = rows.at(-1)!;
   console.log(`${String(i + 1).padStart(2)}/${cases.length} ${c.id.padEnd(22)} intended ${LEVEL_LABEL[c.intended].padEnd(11)} got ${r.predicted ? LEVEL_LABEL[r.predicted] : `— ${r.error ?? "no verdict"}`}`);
-  if (!mock) await new Promise((r) => setTimeout(r, 4000)); // stay under free-tier rate limits
+  if (!mock) await new Promise((r) => setTimeout(r, Number(process.env.EVAL_DELAY_MS ?? 20000))); // free tiers limit tokens per minute
 }
 
 const m = agreement(rows);
