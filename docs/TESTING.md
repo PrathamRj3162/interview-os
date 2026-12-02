@@ -11,12 +11,14 @@ E2E: `npm run test:e2e` runs Playwright against a local production build with th
 
 ## DSA round
 
+- `tests/mutations.test.ts` — every mutation-ready reference passes all hidden tests and every planted bug fails at least one; bug picks are deterministic; the write-the-tests parser/scorer (bad JSON, arity, types, size limits, wrong expected outputs, strong vs happy-path tests); bank ≥ 340 with follow-ups pointing at real parents; patterns and the 12-week path.
+- `e2e/dsa-formats.spec.ts` — a debugging round graded on its planted bugs (fix verified on Judge0), a two-problem round reporting the time split, a write-the-tests round scored by bugs caught.
 - `tests/loops.test.ts` — 40 company/loop presets (rounds valid, verified month, https sources; Amazon = OA → 2 interviews → bar raiser), new round rubrics and anchors, round outcomes, elimination, the debrief decision (bar-raiser veto, No Hire, borderline, Strong Hire), debrief evidence, story themes and coverage, retell facts.
 - `e2e/loops.spec.ts` — story bank (verified mapping with a discarded invented claim, coverage, retell, bar-raiser round on a story) and an Amazon-style loop end to end to the debrief.
 - `tests/aptitude.test.ts` — every aptitude template over 1,000 seeds: 4 distinct options, a valid answer, a worked solution, no NaN; deterministic and varied.
 - `tests/oa-engine.test.ts` — presets (style labels, review month, NQT-style pattern), plans per preset, no answers in the client copy, MCQ and coding grading, deadlines, weak areas, the 60-scenario work-style bank.
 - `e2e/oa.spec.ts` — a full sectional mock on 15-second fixture sections: auto-submit, a manual submit, section-wise results, planner tasks, and `secret` unreadable with the candidate's own session.
-- `tests/dsa-bank.test.ts` — all 246 problems: every problem has 3 hints and a reference; every statement example agrees with the reference; hidden tests are deterministic; **every reference solution passes all tests through the real JavaScript harness** (program generation → node → output parsing → grading).
+- `tests/dsa-bank.test.ts` — all 350 problems: every problem has 3 hints and a reference; every statement example agrees with the reference; hidden tests are deterministic; **every reference solution passes all tests through the real JavaScript harness** (program generation → node → output parsing → grading).
 - `tests/dsa-harness.test.ts` — hand-written Python/C++/Java/JS solutions covering every value type (including linked lists and trees) pass through their harnesses using local toolchains (Java runs in CI; skipped if a toolchain is missing); starter code compiles for every signature; per-test exceptions, spoofed result markers, compile errors, hidden-test redaction and line-number mapping.
 - `tests/content.test.ts` — review gate (visibility, admin preview, version re-review, report hiding, confirmed-email admins), every registered item passes its checks (24 cases, 25 primers, 20 drill questions, estimation templates), key-point quote verification.
 - `tests/board.test.ts` — whiteboard → text (bound/unbound arrows, labels, free text, deleted elements, caps, refs).

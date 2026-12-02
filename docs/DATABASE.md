@@ -71,3 +71,8 @@ Static content (problems, lessons, quizzes) is referenced by `slug` and lives in
 - `loops (company, elimination, status, current_round, rounds, debrief)`: server-written; users read their own.
 - `mock_interviews.kind` adds `bar_raiser`, `hiring_manager`, `values`; `story_id` (insertable by the user, own stories only) and `loop_id` (server-set). `oa_attempts.loop_id` (server-set).
 
+## 0017 — DSA formats
+- `mock_interviews.kind` adds `dsa_pair`, `debugging`, `test_writing`.
+- `mock_interviews.format` (jsonb): the problem pair and when the candidate moved on, the planted bug ids, or the problem to test. Set at creation; afterwards only the server changes it (no user update grant).
+- `interview_events.type` adds `switch`. Debugging-round submissions use `problem_slug = 'dbg:<slug>'` so they never count as solves.
+

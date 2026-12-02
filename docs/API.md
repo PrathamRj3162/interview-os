@@ -25,6 +25,7 @@ Mutations are Next.js Server Actions (POST, same-origin, CSRF-protected by Next'
 | checkAptitude / checkWorkStyle | app/actions/oa.ts | topic+seed / id+order, choice | Practice answers checked on the server |
 | saveStory / deleteStory / mapStory / gradeRetell / startStoryRound | app/actions/stories.ts | story fields · id · retell, seconds | Mapping and retell credit only verified quotes; mapping is written by the server |
 | startLoopAction / openRoundAction | app/actions/loops.ts | company, elimination · loop id | Rounds are created when opened; the loop advances from each round's own result |
+| checkTests | app/actions/dsa-formats.ts | interview id, tests text | Write-the-tests round: saves tests; returns validity and planted bugs caught (which ones only in the report) |
 | deleteAccount | app/actions/profile.ts | confirm="DELETE" | Service role; deletes user (cascade) then storage |
 
 Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?db=1` adds `roundTripsMs` from three `ping()` calls. `POST /api/csp-report` collects CSP violation reports (logged, no body stored). `GET /auth/callback` → email confirm / recovery.
@@ -42,6 +43,8 @@ Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?d
 | `POST /api/interview/:id/complete` | — | Idempotent report generation (status lock, service role). With `Accept: text/event-stream` it streams `stage` events then `done`. Falls back to a chunked evaluation if the one-shot call fails. DSA facts, metrics, verdict and paste flags are computed in code. |
 | `POST /api/voice/stt` | multipart `audio` (≤4 MB) | Whisper via Groq, only when `GROQ_API_KEY` is set (503 otherwise); counts toward the daily AI limit. |
 | `GET /api/notifications` · `POST` | — | Derived in-app notifications with unread state; POST marks all read. |
+
+| `/api/interview/[id]/switch` | POST | Two-problem round: move on to problem 2 (server-timed, once). |
 
 ## Online assessment routes
 | Route | Method | Notes |

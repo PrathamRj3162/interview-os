@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.0 — 2026-12-02 · DSA formats and a 350-problem bank (Phase F)
+- **Two-problem round** (45–60 min): press "Next problem" to move on. The server records when you did, so the report's time split, per-problem phases and results come from its clock and from the judge.
+- **Debugging round:** a nearly-correct JavaScript solution with 2–3 planted bugs (off-by-one, wrong comparison, wrong base case, missing modulo, wrong update or initial value).
+  - A bug counts as fixed when every test it breaks passes in your final submission.
+  - It counts as explained only when your own words describe it (the quote is checked).
+  - The "Fixes" score comes from tests, not from the AI.
+- **Write-the-tests round:** write test cases (`[args] => expected`) for a correct implementation. Your tests run as data against our reference and its bug variants, never as code. The score is how many planted bugs they catch, and the report shows which ones you missed.
+- 16 problems prepared for the debugging and write-the-tests rounds. CI proves each reference passes every test and that every planted bug is caught by at least one.
+- **Bank 246 → 350:** 104 follow-up variants, each linked to its parent with its own tests. Interviewers can ask a real follow-up once your solution works.
+- **Patterns and prerequisites** on every problem, plus a **12-week path** (`/dsa/path`) from Easy to Hard with one round format to try each week.
+- Migration 0017 (new round kinds, a `format` column, a `switch` event).
+
 ## 0.15.0 — 2026-12-02 · Behavioural rounds and loops (Phase E)
 - **Story bank** (`/stories`): write 8–10 STAR stories in a guided form, with metrics.
   - Each story is mapped to Amazon's 16 Leadership Principles, the themes Google describes as "Googleyness", and your target companies' public values. A theme counts only when the AI quotes the story and the quote is really there.
