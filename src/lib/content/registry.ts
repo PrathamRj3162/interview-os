@@ -5,6 +5,8 @@ import { PRIMERS, primerMeta, type Primer } from "@/lib/learn/primers";
 import { ESTIMATION_META, makeDrill } from "@/lib/learn/estimation";
 import { MC_PROBLEMS } from "@/lib/mc/problems";
 import { TRACK_TOPICS } from "@/lib/learn/mcq-tracks";
+import { GENERATORS, generate, aptitudeMeta } from "@/lib/aptitude/generators";
+import { WORK_STYLE, workStyleMeta } from "@/lib/oa/workstyle";
 import { topicMeta } from "@/lib/learn/fundamentals";
 import { PREDICT, predictMeta } from "@/lib/learn/predict";
 import { LESSONS, lessonMeta } from "@/lib/learn/lessons";
@@ -93,6 +95,17 @@ export function allContent(): RegistryItem[] {
     ...PREDICT.map((x) => ({ meta: predictMeta(x), title: `Predict (${x.lang}): ${x.title}`, href: `/fundamentals/predict?lang=${x.lang}`, checks: [
       has("Code, output and explanation", x.code.length > 10 && x.output.length > 0 && x.why.length > 20, "Incomplete"),
       has("Output verified by running (CI: tests/predict.test.ts)", true),
+    ] })),
+    ...GENERATORS.map((g) => {
+      const qs = Array.from({ length: 200 }, (_, i) => generate(g.topic, i + 1));
+      return { meta: aptitudeMeta(g.topic), title: `Aptitude template: ${g.label}`, href: `/oa/aptitude?topic=${g.topic}`, checks: [
+        has("200 seeds give 4 distinct options, a valid answer and a worked solution", qs.every((q) => q.options.length === 4 && new Set(q.options).size === 4 && q.answer >= 0 && q.answer < 4 && q.solution.length > 15), "A generated question is malformed"),
+        has("No NaN/undefined in generated text", qs.every((q) => !/NaN|undefined|Infinity/.test(q.q + q.options.join(""))), "Bad number formatting"),
+      ] };
+    }),
+    ...WORK_STYLE.map((w) => ({ meta: workStyleMeta(w), title: `Work style (${w.lp}): ${w.scenario.slice(0, 70)}…`, href: "/oa/work-style", checks: [
+      has("4 distinct options with a valid best answer", w.options.length === 4 && new Set(w.options).size === 4 && w.best >= 0 && w.best < 4, "Malformed options"),
+      has("Explains why, in terms of the principle", w.why.length > 20, "Explanation too short"),
     ] })),
     ...TRACK_TOPICS.map((t) => ({ meta: topicMeta(t), title: `Quiz topic: ${t.name} (${t.questions.length} questions)`, href: `/fundamentals/${t.slug}`, checks: [
       has("Questions with 4 distinct options, a valid answer and an explanation", t.questions.every((q) => q.options.length === 4 && new Set(q.options).size === 4 && q.answer >= 0 && q.answer < 4 && q.why.length > 15), "A question is malformed"),

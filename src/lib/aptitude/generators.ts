@@ -254,9 +254,12 @@ export function generate(topic: string, seed: number): AptQuestion {
 }
 
 /** A section's questions, deterministic for (seed, section, count): topics rotate so the mix is balanced. */
-export function sectionQuestions(seed: number, section: AptSection, count: number): AptQuestion[] {
-  const topics = TOPICS_BY_SECTION[section];
+export function sectionQuestions(seed: number, section: AptSection, count: number, topics: string[] = TOPICS_BY_SECTION[section]): AptQuestion[] {
+  if (!topics.length) return [];
   const r = makeRng(seed);
   const order = r.shuffle([...topics]);
   return Array.from({ length: count }, (_, i) => generate(order[i % order.length], seed * 1000 + i * 7919 + 1));
 }
+
+/** Review-gate metadata for one generator template (ships live; an admin can pull it on /review). */
+export const aptitudeMeta = (topic: string) => ({ id: `aptitude-template:${topic}`, version: 1, type: "aptitude-template" as const, tags: [GEN_BY_TOPIC[topic]?.section ?? "aptitude"], status: "live" as const });

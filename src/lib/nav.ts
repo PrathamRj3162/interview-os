@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, FileText, Code2, BookOpen, Network, FolderGit2, Mic, CalendarCheck,
-  Trophy, Layers, Settings, Building2, type LucideIcon,
+  Trophy, Layers, Settings, Building2, Timer, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { href: "/fundamentals", label: "CS fundamentals", icon: BookOpen, available: true },
   { href: "/system-design", label: "System design lab", icon: Network, available: true },
   { href: "/projects", label: "Project deep-dive", icon: FolderGit2, available: true },
+  { href: "/oa", label: "Online assessments", icon: Timer, available: true },
   { href: "/interview", label: "Mock interviews", icon: Mic, available: true },
   { href: "/companies", label: "Company styles", icon: Building2, available: true },
   { href: "/planner", label: "Study planner", icon: CalendarCheck, available: true },

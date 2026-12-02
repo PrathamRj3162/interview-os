@@ -115,7 +115,7 @@ function Results({ ws }: { ws: DsaWorkspace }) {
   );
 }
 
-export function EditorPanel({ ws, disabled }: { ws: DsaWorkspace; disabled?: boolean }) {
+export function EditorPanel({ ws, disabled, exam }: { ws: DsaWorkspace; disabled?: boolean; exam?: boolean }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const remoteRun = ws.language === "cpp" || ws.language === "java";
   return (
@@ -140,13 +140,13 @@ export function EditorPanel({ ws, disabled }: { ws: DsaWorkspace; disabled?: boo
         </Button>
       </div>
       <div className="min-h-0 flex-[3]">
-        <CodeEditor value={ws.code} language={ws.language} onChange={ws.setCode} onPaste={ws.onPaste} onRun={() => void ws.run()} onSubmit={() => void ws.submit()} readOnly={disabled} />
+        <CodeEditor value={ws.code} language={ws.language} onChange={ws.setCode} onPaste={ws.onPaste} onRun={() => void ws.run()} onSubmit={() => void ws.submit()} readOnly={disabled} blockPaste={exam} />
       </div>
       <div className="min-h-0 flex-[2] overflow-y-auto border-t border-border" aria-label="Test results">
         <Results ws={ws} />
       </div>
       <p className="border-t border-border px-3 py-1.5 text-[11px] text-muted">
-        Autosaved. {remoteRun ? "C++/Java runs and all submissions" : "Submissions"} execute on the free public Judge0 service, so your code is sent to a third party. Python/JS Run stays in your browser{ws.language === "python" && !ws.pyReady ? " once Python has loaded (until then Run uses the judge)" : ""}.
+        {exam && <>Exam mode: pasting into the editor is turned off. </>}Autosaved. {remoteRun ? "C++/Java runs and all submissions" : "Submissions"} execute on the free public Judge0 service, so your code is sent to a third party. Python/JS Run stays in your browser{ws.language === "python" && !ws.pyReady ? " once Python has loaded (until then Run uses the judge)" : ""}.
       </p>
       <Dialog open={confirmReset} onClose={() => setConfirmReset(false)} title="Reset the editor?"
         footer={<><Button variant="ghost" onClick={() => setConfirmReset(false)}>Cancel</Button><Button variant="danger" onClick={() => { ws.reset(); setConfirmReset(false); }}>Reset to starter code</Button></>}>

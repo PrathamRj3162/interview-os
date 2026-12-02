@@ -51,14 +51,17 @@ export class JudgeQuotaError extends Error {}
 /** Per-user limits on calls to the shared free judge: a daily cap plus a short cooldown. */
 export async function assertJudgeQuota(supabase: SupabaseClient, userId: string) {
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const [runs, subs, last] = await Promise.all([
+  const [runs, subs, last, oa] = await Promise.all([
     supabase.from("interview_events").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("type", "remote_run").gte("created_at", since),
     supabase.from("submissions").select("id", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", since),
     supabase.from("interview_events").select("created_at").eq("user_id", userId).in("type", ["remote_run", "submit"]).order("created_at", { ascending: false }).limit(1),
+    // Online-assessment runs are counted on the attempt (OA submissions don't create submissions rows).
+    supabase.from("oa_attempts").select("judge_runs, last_judge_at").eq("user_id", userId).gte("started_at", since).limit(50),
   ]);
-  const used = (runs.count ?? 0) + (subs.count ?? 0);
+  const oaRows = (oa.data ?? []) as { judge_runs: number; last_judge_at: string | null }[];
+  const used = (runs.count ?? 0) + (subs.count ?? 0) + oaRows.reduce((a, r) => a + (r.judge_runs ?? 0), 0);
   if (used >= JUDGE_DAILY_LIMIT()) throw new JudgeQuotaError(`You've used today's ${JUDGE_DAILY_LIMIT()} judge runs (shared free service). Python and JavaScript "Run" still works in your browser.`);
-  const lastAt = last.data?.[0]?.created_at;
+  const lastAt = [last.data?.[0]?.created_at, ...oaRows.map((r) => r.last_judge_at)].filter((x): x is string => Boolean(x)).sort().at(-1);
   if (lastAt && Date.now() - new Date(lastAt).getTime() < 4000) throw new JudgeQuotaError("One run at a time — wait a few seconds.");
 }
 

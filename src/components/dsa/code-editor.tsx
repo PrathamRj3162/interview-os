@@ -49,10 +49,14 @@ export type CodeEditorProps = {
   onSubmit?: () => void;
   readOnly?: boolean;
   label?: string;
+  /** Exam mode: paste and drop into the editor are blocked (onPaste still reports the attempt). */
+  blockPaste?: boolean;
 };
 
 /** CodeMirror 6 editor. Uncontrolled internally; `value` changes from outside (reset, language switch) replace the doc. */
-export function CodeEditor({ value, language, onChange, onPaste, onRun, onSubmit, readOnly, label = "Code editor" }: CodeEditorProps) {
+export function CodeEditor({ value, language, onChange, onPaste, onRun, onSubmit, readOnly, label = "Code editor", blockPaste }: CodeEditorProps) {
+  const blockRef = useRef(Boolean(blockPaste));
+  useEffect(() => { blockRef.current = Boolean(blockPaste); });
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const langConf = useRef(new Compartment());
@@ -79,7 +83,8 @@ export function CodeEditor({ value, language, onChange, onPaste, onRun, onSubmit
           keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(u.state.doc.toString()); }),
           EditorView.domEventHandlers({
-            paste: (e) => { const n = e.clipboardData?.getData("text")?.length ?? 0; if (n) cb.current.onPaste?.(n); return false; },
+            paste: (e) => { const n = e.clipboardData?.getData("text")?.length ?? 0; if (n) cb.current.onPaste?.(n); if (blockRef.current) { e.preventDefault(); return true; } return false; },
+            drop: (e) => { if (blockRef.current) { e.preventDefault(); return true; } return false; },
           }),
           EditorView.contentAttributes.of({ "aria-label": label, "data-testid": "code-editor" }),
         ],

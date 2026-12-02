@@ -20,7 +20,12 @@ const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } cat
  * Run (samples) / Submit (hidden tests), paste and idle detection, and a small event queue that is
  * flushed to the server before every interviewer turn so the interviewer knows what happened.
  */
-export function useDsaWorkspace(interviewId: string, init: DsaInit) {
+/** Endpoints default to the interview room; an online assessment passes its own (per problem). */
+export type WorkspaceEndpoints = { run: string; save: string };
+
+export function useDsaWorkspace(interviewId: string, init: DsaInit, endpoints?: WorkspaceEndpoints) {
+  const runUrl = endpoints?.run ?? `/api/interview/${interviewId}/run`;
+  const saveUrl = endpoints?.save ?? `/api/interview/${interviewId}/events`;
   const { problem } = init;
   const [language, setLanguage] = useState<Lang>(init.language);
   const [code, setCodeState] = useState(init.code);
@@ -49,12 +54,12 @@ export function useDsaWorkspace(interviewId: string, init: DsaInit) {
     if (!events.length && !workspace) return;
     dirty.current = false;
     try {
-      await fetch(`/api/interview/${interviewId}/events`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ events, workspace }) });
+      await fetch(saveUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ events, workspace }) });
     } catch {
       queue.current.unshift(...events); // retry on the next flush
       dirty.current = true;
     }
-  }, [interviewId]);
+  }, [saveUrl]);
 
   // Restore this device's unsent edits after hydration (localStorage isn't available during SSR).
   useEffect(() => {
@@ -116,11 +121,11 @@ export function useDsaWorkspace(interviewId: string, init: DsaInit) {
 
   const remote = useCallback(async (mode: "run" | "submit") => {
     const lang = langRef.current;
-    const res = await fetch(`/api/interview/${interviewId}/run`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: lang, code: codeRef.current, mode }) });
+    const res = await fetch(runUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language: lang, code: codeRef.current, mode }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.outcome) throw new Error(data.error ?? "The code judge didn't respond. Try again.");
     return fixLines(data.outcome as RunOutcome, lang);
-  }, [interviewId, fixLines]);
+  }, [runUrl, fixLines]);
 
   const run = useCallback(async () => {
     if (busy) return;
