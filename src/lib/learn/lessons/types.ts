@@ -25,4 +25,4 @@ export function L(subject: SubjectId, slug: string, title: string, concept: stri
   };
 }
 
-export const lessonMeta = (l: Lesson): ContentMeta => ({ id: contentId("lesson", l.slug), version: l.version ?? 1, type: "lesson", tags: [l.subject], status: l.status ?? "draft" });
+export const lessonMeta = (l: Lesson): ContentMeta => ({ id: contentId("lesson", l.slug), version: l.version ?? 1, type: "lesson", tags: [l.subject], status: l.status ?? "live" });

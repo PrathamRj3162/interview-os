@@ -51,11 +51,14 @@ describe("content registry", () => {
     expect(new Set(items.map((i) => i.meta.id)).size).toBe(items.length);
     for (const i of items) { expect(i.meta.id.startsWith(`${i.meta.type}:`)).toBe(true); expect(i.meta.version).toBeGreaterThanOrEqual(1); }
   });
-  it("design library: 45 cases (20 HLD + 25 LLD), every one passing its checks, new ones shipped as draft", () => {
+  it("design library: 45 cases (20 HLD + 25 LLD), every one passing its checks, all shipped live for everyone", () => {
     const cases = items.filter((i) => i.meta.type === "design-case");
     expect(cases).toHaveLength(45);
     for (const i of cases) for (const c of i.checks) expect(c.ok, `${i.meta.id}: ${c.name} ${c.detail ?? ""}`).toBe(true);
-    expect(cases.filter((i) => i.meta.status === "draft")).toHaveLength(33);
+    expect(cases.every((i) => i.meta.status === "live")).toBe(true);
+  });
+  it("all content ships live for everyone (only the E2E fixture is ever a draft)", () => {
+    expect(items.filter((i) => i.meta.status !== "live").map((i) => i.meta.id)).toEqual([]);
   });
   it("every item, draft or live, passes its automated checks (same checks /review shows)", () => {
     expect(items.filter((i) => i.meta.type === "primer")).toHaveLength(25);
@@ -80,10 +83,10 @@ describe("design fundamentals drill", () => {
     expect(v.missed.map((m) => m.id)).toEqual(["invalidation", "stampede", "stale"]);
     expect(v.dropped).toBe(3);
   });
-  it("20 scenario questions, all passing their checks, shipped as draft", () => {
+  it("20 scenario questions, all passing their checks, shipped live", () => {
     expect(DESIGN_QUESTIONS).toHaveLength(20);
     const qs = allContent().filter((i) => i.meta.type === "design-question");
     expect(qs).toHaveLength(20);
-    expect(qs.every((i) => i.meta.status === "draft" && i.checks.every((c) => c.ok))).toBe(true);
+    expect(qs.every((i) => i.meta.status === "live" && i.checks.every((c) => c.ok))).toBe(true);
   });
 });

@@ -226,4 +226,4 @@ export const SQL_QUESTIONS: SqlQuestion[] = [
 ];
 
 export const SQL_QUESTION_BY_SLUG: Record<string, SqlQuestion> = Object.fromEntries(SQL_QUESTIONS.map((x) => [x.slug, x]));
-export const sqlMeta = (x: SqlQuestion): ContentMeta => ({ id: contentId("sql-question", x.slug), version: x.version ?? 1, type: "sql-question", difficulty: x.level === "Easy" ? "starter" : x.level === "Medium" ? "intermediate" : "advanced", tags: ["sql", ...x.topics], status: x.status ?? "draft" });
+export const sqlMeta = (x: SqlQuestion): ContentMeta => ({ id: contentId("sql-question", x.slug), version: x.version ?? 1, type: "sql-question", difficulty: x.level === "Easy" ? "starter" : x.level === "Medium" ? "intermediate" : "advanced", tags: ["sql", ...x.topics], status: x.status ?? "live" });

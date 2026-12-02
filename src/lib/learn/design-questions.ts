@@ -36,7 +36,7 @@ export const DESIGN_QUESTIONS: DesignQuestion[] = [
 ];
 
 export const DESIGN_QUESTION_BY_SLUG: Record<string, DesignQuestion> = Object.fromEntries(DESIGN_QUESTIONS.map((x) => [x.slug, x]));
-export const designQuestionMeta = (x: DesignQuestion): ContentMeta => ({ id: contentId("design-question", x.slug), version: x.version ?? 1, type: "design-question", tags: ["system-design", "fundamentals"], status: x.status ?? "draft" });
+export const designQuestionMeta = (x: DesignQuestion): ContentMeta => ({ id: contentId("design-question", x.slug), version: x.version ?? 1, type: "design-question", tags: ["system-design", "fundamentals"], status: x.status ?? "live" });
 
 /** Picks `n` questions from the visible pool (random order). */
 export function pickDesignQuestions(pool: DesignQuestion[], n = 5): DesignQuestion[] {

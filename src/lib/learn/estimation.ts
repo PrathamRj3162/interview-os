@@ -5,7 +5,7 @@
 import { makeRng } from "@/lib/dsa/rng";
 import { contentId, type ContentMeta } from "@/lib/content/types";
 
-export const ESTIMATION_META: ContentMeta = { id: contentId("estimation-drill", "templates"), version: 1, type: "estimation-drill", tags: ["system-design"], status: "draft" };
+export const ESTIMATION_META: ContentMeta = { id: contentId("estimation-drill", "templates"), version: 1, type: "estimation-drill", tags: ["system-design"], status: "live" };
 
 type Template = { product: string; write: string; read: string; size: [number, number]; sizeLabel: string; dau: [number, number]; writes: [number, number]; reads: [number, number] };
 

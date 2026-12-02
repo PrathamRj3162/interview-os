@@ -141,7 +141,7 @@ export const ALL_TOPICS: FundamentalsTopic[] = [...FUNDAMENTALS, ...TRACK_TOPICS
 export const TOPIC_BY_SLUG: Record<string, FundamentalsTopic> = Object.fromEntries(ALL_TOPICS.map((t) => [t.slug, t]));
 export const QUESTION_BY_ID: Record<string, Question & { topic: string }> = Object.fromEntries(ALL_TOPICS.flatMap((t) => t.questions.map((q) => [q.id, { ...q, topic: t.slug }])));
 /** Review-gate metadata for a quiz topic: the original four are live; track topics ship as draft. */
-export const topicMeta = (t: FundamentalsTopic): ContentMeta => ({ id: contentId("mcq", t.slug), version: 1, type: "mcq", tags: [t.slug], status: FUNDAMENTALS.includes(t) ? "live" : "draft" });
+export const topicMeta = (t: FundamentalsTopic): ContentMeta => ({ id: contentId("mcq", t.slug), version: 1, type: "mcq", tags: [t.slug], status: "live" });
 export const QUIZ_SIZE = 10;
 
 /** A fresh random selection of n questions for one quiz. */

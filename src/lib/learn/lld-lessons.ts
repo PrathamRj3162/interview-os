@@ -89,4 +89,4 @@ export const LLD_LESSONS: LldLesson[] = [
 ];
 
 export const LLD_LESSON_BY_SLUG: Record<string, LldLesson> = Object.fromEntries(LLD_LESSONS.map((l) => [l.slug, l]));
-export const lldLessonMeta = (l: LldLesson): ContentMeta => ({ id: contentId("lld-lesson", l.slug), version: l.version ?? 1, type: "lld-lesson", tags: ["lld", l.group], status: l.status ?? "draft" });
+export const lldLessonMeta = (l: LldLesson): ContentMeta => ({ id: contentId("lld-lesson", l.slug), version: l.version ?? 1, type: "lld-lesson", tags: ["lld", l.group], status: l.status ?? "live" });

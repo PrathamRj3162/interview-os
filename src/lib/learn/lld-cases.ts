@@ -211,7 +211,7 @@ const SPECS: Spec[] = [
 ];
 
 const toCase = (s: Spec): DesignCase & { variants: Spec["variants"]; mistakes: string[]; checklist: ChecklistItem[]; curveballs: string[]; mc?: string } => ({
-  slug: s.slug, title: s.title, kind: "lld", level: s.level, status: "draft", prompt: s.prompt,
+  slug: s.slug, title: s.title, kind: "lld", level: s.level, status: "live", prompt: s.prompt,
   functional: s.functional, nonFunctional: s.nonFunctional, api: s.methods,
   data: s.entities.map(([n, d]) => `${n} — ${d}`),
   components: [`Classes: ${s.entities.map(([n]) => n).join(", ")}`, `Relationships: ${s.relations.map(([a, b, l]) => `${a} ${l} ${b}`).join("; ")}`, ...s.patterns], deepDives: s.deepDives, tradeoffs: s.tradeoffs, followUps: s.followUps,

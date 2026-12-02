@@ -9,7 +9,7 @@ import type { McProblem } from "./types";
 
 export const MC_PROBLEMS: McProblem[] = [
   {
-    slug: "splitwise", title: "Expense sharing app", level: "Intermediate", status: "draft", concurrency: false, lldCase: "expense-splitter",
+    slug: "splitwise", title: "Expense sharing app", level: "Intermediate", status: "live", concurrency: false, lldCase: "expense-splitter",
     statement: ["Build an in-memory app where friends record shared expenses and see who owes whom.", "Amounts are in rupees with up to two decimals; store money as integer paise. When an amount doesn't split evenly, the first listed person takes the extra paise."],
     io: [
       "USER <id> — add a user (ids are single words). Prints nothing.",
@@ -25,7 +25,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "USER a\nUSER b\nUSER c\nEXPENSE a 300 3 a b c EQUAL\nSHOW\nEXPENSE b 100 2 a b EXACT 70 30\nSHOW a", output: "b owes a: 100.00\nc owes a: 100.00\nb owes a: 30.00\nc owes a: 100.00" },
   },
   {
-    slug: "parking-lot", title: "Parking lot", level: "Starter", status: "draft", concurrency: false, lldCase: "parking-lot",
+    slug: "parking-lot", title: "Parking lot", level: "Starter", status: "live", concurrency: false, lldCase: "parking-lot",
     statement: ["Build a parking lot with several floors. On every floor, slot 1 is for trucks, slots 2–3 are for bikes and every other slot is for cars.", "A vehicle gets the lowest-numbered free slot of its type on the lowest floor."],
     io: [
       "CREATE <floors> <slotsPerFloor> — prints \"Created <floors> floors with <slotsPerFloor> slots each\".",
@@ -40,7 +40,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "CREATE 1 4\nPARK CAR KA01\nPARK BIKE KA02\nPARK CAR KA03\nFREE CAR\nUNPARK F1-S4", output: "Created 1 floors with 4 slots each\nTICKET F1-S4\nTICKET F1-S2\nFULL\nF1: 0 free\nUnparked KA01" },
   },
   {
-    slug: "snake-ladder", title: "Snakes and ladders", level: "Starter", status: "draft", concurrency: false,
+    slug: "snake-ladder", title: "Snakes and ladders", level: "Starter", status: "live", concurrency: false,
     statement: ["Simulate a snakes-and-ladders game. Dice rolls are given as input so games are reproducible.", "Players take turns in the order they were added. A move that would go past the last square doesn't happen (the player stays)."],
     io: [
       "BOARD <size> — new board with squares 1..size; players start at 0.",
@@ -54,7 +54,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "BOARD 20\nLADDER 3 15\nSNAKE 18 2\nPLAYER Ana\nPLAYER Bo\nROLL 3\nROLL 5\nROLL 3\nROLL 2", output: "Ana rolled 3 and moved from 0 to 3 — ladder to 15\nBo rolled 5 and moved from 0 to 5\nAna rolled 3 and moved from 15 to 18 — snake to 2\nBo rolled 2 and moved from 5 to 7" },
   },
   {
-    slug: "tic-tac-toe", title: "Tic-tac-toe engine", level: "Starter", status: "draft", concurrency: false,
+    slug: "tic-tac-toe", title: "Tic-tac-toe engine", level: "Starter", status: "live", concurrency: false,
     statement: ["Build a tic-tac-toe game for two players on an N×N board (rows and columns are 1-based)."],
     io: [
       "NEW <n> — new n×n game; X moves first.",
@@ -68,7 +68,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "NEW 3\nPLAYER X Ana\nPLAYER O Bo\nMOVE 1 1\nMOVE 2 2\nMOVE 1 2\nMOVE 3 3\nMOVE 1 3\nPRINT", output: "Ana placed X at 1 1\nBo placed O at 2 2\nAna placed X at 1 2\nBo placed O at 3 3\nAna placed X at 1 3\nAna won\nXXX\n-O-\n--O" },
   },
   {
-    slug: "movie-booking", title: "Movie ticket booking", level: "Advanced", status: "draft", concurrency: true, lldCase: "ticket-booking",
+    slug: "movie-booking", title: "Movie ticket booking", level: "Advanced", status: "live", concurrency: true, lldCase: "ticket-booking",
     statement: ["Build seat booking for shows. A user first holds seats, then confirms within 10 minutes; expired holds release their seats.", "Seats are named row letter + number (A1, A2, …, B1…). Time is advanced explicitly with TICK. In the review, expect questions about two users booking the same seat at the same moment."],
     io: [
       "SHOW <showId> <rows> <cols> — create a show (rows ≤ 26).",
@@ -84,7 +84,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "SHOW s1 2 3\nHOLD ana s1 A1 A2\nHOLD bo s1 A2\nCONFIRM H1\nAVAILABLE s1", output: "HOLD H1\nERROR seat A2 unavailable\nBOOKED B1 A1,A2\n4" },
   },
   {
-    slug: "cab-booking", title: "Cab booking", level: "Intermediate", status: "draft", concurrency: false,
+    slug: "cab-booking", title: "Cab booking", level: "Intermediate", status: "live", concurrency: false,
     statement: ["Match riders with the nearest available driver on a grid. Distances are Euclidean; only drivers within 5 units can be matched; ties go to the lexicographically smaller driver id."],
     io: [
       "DRIVER <id> <x> <y> — add an available driver.",
@@ -99,7 +99,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "DRIVER d1 0 0\nDRIVER d2 3 4\nRIDER r1 3 3\nBOOK r1 6 7\nEND R1\nHISTORY r1", output: "RIDE R1 d2\nFARE 50.00\nR1 d2 50.00" },
   },
   {
-    slug: "food-ordering", title: "Food ordering", level: "Intermediate", status: "draft", concurrency: false,
+    slug: "food-ordering", title: "Food ordering", level: "Intermediate", status: "live", concurrency: false,
     statement: ["Route orders to restaurants. A restaurant can prepare a limited number of orders at once; an order frees capacity when it's delivered."],
     io: [
       "RESTAURANT <id> <capacity> <rating> — rating is a number like 4.2.",
@@ -113,7 +113,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "RESTAURANT r1 1 4.5\nRESTAURANT r2 2 3.9\nMENU r1 dosa 80\nMENU r2 dosa 70\nORDER u1 dosa 2\nORDER u2 dosa 1\nORDER u3 dosa 1", output: "ORDER O1 r2 140\nORDER O2 r2 70\nORDER O3 r1 80" },
   },
   {
-    slug: "issue-resolution", title: "Customer issue resolution", level: "Intermediate", status: "draft", concurrency: false,
+    slug: "issue-resolution", title: "Customer issue resolution", level: "Intermediate", status: "live", concurrency: false,
     statement: ["Assign customer issues to support agents by expertise. An agent works on one issue at a time; others wait in a first-come queue."],
     io: [
       "AGENT <id> <type> [<type>…] — an agent and the issue types they handle.",
@@ -127,7 +127,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "AGENT a1 payment\nAGENT a2 payment delivery\nISSUE i1 payment\nISSUE i2 payment\nISSUE i3 payment\nRESOLVE i1\nHISTORY a1", output: "ASSIGNED i1 a1\nASSIGNED i2 a2\nWAITING i3\nRESOLVED i1\nASSIGNED i3 a1\ni1" },
   },
   {
-    slug: "pub-sub", title: "In-memory pub-sub", level: "Intermediate", status: "draft", concurrency: true,
+    slug: "pub-sub", title: "In-memory pub-sub", level: "Intermediate", status: "live", concurrency: true,
     statement: ["Build a topic-based publish/subscribe system. Delivery here is synchronous and printed, but design it so delivery could run on worker threads (the review will ask)."],
     io: [
       "TOPIC <name>.",
@@ -141,7 +141,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "TOPIC orders\nSUBSCRIBE s1 orders\nSUBSCRIBE s2 orders\nPUBLISH orders o1\nUNSUBSCRIBE s1 orders\nPUBLISH orders o2", output: "s1 <- o1\ns2 <- o1\ns2 <- o2" },
   },
   {
-    slug: "lru-cache", title: "Cache with eviction policies", level: "Intermediate", status: "draft", concurrency: false,
+    slug: "lru-cache", title: "Cache with eviction policies", level: "Intermediate", status: "live", concurrency: false,
     statement: ["Build a fixed-capacity key-value cache. When full, adding a new key evicts one key first."],
     io: [
       "CAPACITY <n> — new empty cache.",
@@ -155,7 +155,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "CAPACITY 2\nPUT a 1\nPUT b 2\nGET a\nPUT c 3\nGET b\nGET c", output: "1\nEVICT b\nMISS\n3" },
   },
   {
-    slug: "rate-limiter", title: "Rate limiter library", level: "Intermediate", status: "draft", concurrency: true,
+    slug: "rate-limiter", title: "Rate limiter library", level: "Intermediate", status: "live", concurrency: true,
     statement: ["Build a rate limiter clients can configure per client id. Timestamps are integer seconds given in the input and never decrease. The review will ask how you'd make it thread-safe."],
     io: [
       "RULE <client> <limit> <windowSeconds> — fixed window: windows start at multiples of windowSeconds.",
@@ -167,7 +167,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "RULE c1 2 10\nREQ c1 1\nREQ c1 5\nREQ c1 9\nREQ c1 10", output: "ALLOW\nALLOW\nDENY\nALLOW" },
   },
   {
-    slug: "task-scheduler", title: "Task scheduler", level: "Advanced", status: "draft", concurrency: false,
+    slug: "task-scheduler", title: "Task scheduler", level: "Advanced", status: "live", concurrency: false,
     statement: ["Simulate a single worker that runs tasks by priority. Time advances with TICK; a running task isn't interrupted."],
     io: [
       "ADD <taskId> <priority> <duration> — higher priority runs first; ties run in the order added.",
@@ -180,7 +180,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "ADD a 1 3\nADD b 5 2\nTICK 1\nSTATUS\nTICK 5", output: "RUNNING b\nWAITING 1\nt=2 DONE b\nt=5 DONE a" },
   },
   {
-    slug: "kv-transactions", title: "Key-value store with transactions", level: "Advanced", status: "draft", concurrency: true,
+    slug: "kv-transactions", title: "Key-value store with transactions", level: "Advanced", status: "live", concurrency: true,
     statement: ["Build an in-memory key-value store with transactions. Values are strings without spaces."],
     io: [
       "SET <key> <value>; GET <key> — prints the value or \"NULL\"; DELETE <key>.",
@@ -194,7 +194,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "SET a 10\nBEGIN\nSET a 20\nGET a\nROLLBACK\nGET a\nCOUNT 10", output: "20\n10\n1" },
   },
   {
-    slug: "vending-machine", title: "Vending machine", level: "Starter", status: "draft", concurrency: false,
+    slug: "vending-machine", title: "Vending machine", level: "Starter", status: "live", concurrency: false,
     statement: ["Build a vending machine that accepts coins of 1, 2, 5, 10 and 20 rupees."],
     io: [
       "STOCK <code> <name> <price> <qty> — add or restock a product.",
@@ -208,7 +208,7 @@ export const MC_PROBLEMS: McProblem[] = [
     sample: { input: "STOCK A1 chips 15 1\nINSERT 10\nINSERT 10\nSELECT A1\nSELECT A1", output: "BALANCE 10\nBALANCE 20\nDISPENSE chips\nCHANGE 5\nSOLD OUT" },
   },
   {
-    slug: "meeting-rooms", title: "Meeting room booking", level: "Intermediate", status: "draft", concurrency: true,
+    slug: "meeting-rooms", title: "Meeting room booking", level: "Intermediate", status: "live", concurrency: true,
     statement: ["Book meeting rooms by time range (minutes; start inclusive, end exclusive) and size. Pick the smallest room that fits and is free; ties go to the smaller room id."],
     io: [
       "ROOM <id> <capacity>.",

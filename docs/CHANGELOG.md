@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.1 — 2026-12-02 · Everything live for everyone
+- All content (24 design cases → 45 with LLD, primers, drills, the estimation trainer, machine coding problems, LLD lessons, lessons, SQL, predict-the-output, track quizzes) now ships **live for every user**. New content in later phases ships live too. `/review` remains for admins to pull an item back and to resolve user reports.
+
 ## 0.13.0 — 2026-12-02 · CS fundamentals v2 (Phase C)
 - **Lessons:** 93 short pages — OS, DBMS, networks and OOP (12 each), plus Java (12), Spring Boot (5), JavaScript (8), Python (6), C++ (6) and backend & web basics (8). Each has the concept, a small diagram, a 30-second interview answer, three likely follow-ups and the traps.
 - **Explain it (150 prompts):** type or speak a short answer; it's graded on 3–8 key points. The AI may only credit a point by quoting your answer, the quote is checked in code, and the score is computed in code. Missed points become revision cards.

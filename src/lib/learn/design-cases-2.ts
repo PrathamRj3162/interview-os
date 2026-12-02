@@ -10,7 +10,7 @@ type Full = DesignCase & { variants: { sde1: string; sde2: string }; mistakes: s
 
 export const NEW_CASES: Full[] = [
   {
-    slug: "unique-id-generator", title: "Unique ID generator", kind: "hld", level: "Starter", status: "draft",
+    slug: "unique-id-generator", title: "Unique ID generator", kind: "hld", level: "Starter", status: "live",
     prompt: "Design a service that hands out unique 64-bit IDs to many other services, roughly ordered by time.",
     variants: { sde1: "A few services, 10k IDs/s. Focus on uniqueness without a central bottleneck.", sde2: "100+ services across regions at 1M IDs/s; clock skew, worker-id assignment and ordering guarantees." },
     functional: ["Return a unique 64-bit integer per call", "IDs are roughly sortable by creation time", "Batch requests (n IDs at once)"],
@@ -27,7 +27,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Using one database auto-increment for everyone.", "Ignoring clock skew entirely.", "Hard-coding worker ids in config files.", "Choosing random UUIDs without discussing index locality and size.", "Not saying what happens when 4,096 IDs are requested in one millisecond."],
   },
   {
-    slug: "key-value-store", title: "Distributed key-value store", kind: "hld", level: "Advanced", status: "draft",
+    slug: "key-value-store", title: "Distributed key-value store", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a distributed, durable key-value store (get/put/delete) that stays available when nodes fail.",
     variants: { sde1: "Single region, replicated, tunable consistency explained at a high level.", sde2: "Multi-node with quorums, conflict resolution, hinted handoff, anti-entropy and rebalancing." },
     functional: ["get(key), put(key, value), delete(key)", "Values up to 1 MB", "Configurable consistency per request"],
@@ -44,7 +44,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Modulo partitioning.", "No replication story.", "Saying 'strong consistency' without the cost.", "Ignoring deletes in an eventually consistent system.", "No durability path (acknowledging before the WAL is written)."],
   },
   {
-    slug: "message-queue", title: "Message queue / pub-sub", kind: "hld", level: "Advanced", status: "draft",
+    slug: "message-queue", title: "Message queue / pub-sub", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a distributed message queue where producers publish to topics and consumer groups read them reliably.",
     variants: { sde1: "Topics, producers, consumers, at-least-once delivery and retention.", sde2: "Partitions, ordering, consumer-group rebalancing, replication and exactly-once processing patterns." },
     functional: ["Publish to a topic; subscribe as a consumer group", "Each group gets every message; within a group each message goes to one consumer", "Retain messages for N days; replay from an offset"],
@@ -61,7 +61,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Deleting messages on read, which prevents replay and multiple groups.", "Promising global ordering.", "No replication.", "Ignoring duplicates under at-least-once delivery.", "No consumer-lag monitoring."],
   },
   {
-    slug: "job-scheduler", title: "Distributed job scheduler", kind: "hld", level: "Intermediate", status: "draft",
+    slug: "job-scheduler", title: "Distributed job scheduler", kind: "hld", level: "Intermediate", status: "live",
     prompt: "Design a service that runs one-off and recurring (cron-like) jobs for many teams, reliably and on time.",
     variants: { sde1: "Schedule jobs, run them once at the right time, retry failures.", sde2: "Millions of schedules, exactly-once triggering across scheduler replicas, priorities and fairness between tenants." },
     functional: ["Create one-off and cron jobs", "Run each due job once; retry on failure", "Show status and history"],
@@ -78,7 +78,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["One scheduler box with cron, a single point of failure.", "Two replicas firing the same job.", "Executing jobs inside the scheduler process.", "No retry or history.", "Ignoring time zones."],
   },
   {
-    slug: "typeahead", title: "Search autocomplete (typeahead)", kind: "hld", level: "Intermediate", status: "draft",
+    slug: "typeahead", title: "Search autocomplete (typeahead)", kind: "hld", level: "Intermediate", status: "live",
     prompt: "Design search-as-you-type suggestions that return the top 10 completions for a prefix within 100 ms.",
     variants: { sde1: "Top suggestions from past queries, updated daily.", sde2: "Personalised, multi-language, trending updates within minutes, at 100k QPS." },
     functional: ["Return top-k suggestions for a prefix", "Rank by popularity (and recency)", "Filter offensive suggestions"],
@@ -95,7 +95,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Running LIKE 'prefix%' queries against a database per keystroke.", "Computing top-k at request time.", "No client debounce.", "Ignoring how suggestions are updated.", "No filtering."],
   },
   {
-    slug: "web-crawler", title: "Web crawler", kind: "hld", level: "Advanced", status: "draft",
+    slug: "web-crawler", title: "Web crawler", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a crawler that fetches a billion web pages a month for a search index, politely and without duplicates.",
     variants: { sde1: "Frontier, fetchers, dedupe and politeness at a high level.", sde2: "Prioritised frontier, per-host politeness at scale, near-duplicate detection, traps and recrawl scheduling." },
     functional: ["Start from seeds; fetch, parse and extract links", "Store page content for indexing", "Recrawl pages based on change rate"],
@@ -112,7 +112,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["No politeness, which gets you blocked.", "One global queue that hammers single hosts.", "Exact URL strings without normalisation.", "No trap protection.", "Storing pages in a relational DB."],
   },
   {
-    slug: "instagram", title: "Photo sharing (Instagram-style)", kind: "hld", level: "Intermediate", status: "draft",
+    slug: "instagram", title: "Photo sharing (Instagram-style)", kind: "hld", level: "Intermediate", status: "live",
     prompt: "Design a photo-sharing app: upload photos, follow people, see a home feed, like and comment.",
     variants: { sde1: "Upload, follow, chronological feed, likes.", sde2: "Ranked feed at 500M DAU, stories, media processing pipeline and celebrity fan-out." },
     functional: ["Upload photos with captions", "Follow users; home feed of followed users' posts", "Like and comment"],
@@ -129,7 +129,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Sending image bytes through the API servers.", "Storing images in the database.", "Ignoring the celebrity fan-out problem.", "Locking a single counter row for likes.", "No CDN."],
   },
   {
-    slug: "collab-editor", title: "Collaborative document editor", kind: "hld", level: "Advanced", status: "draft",
+    slug: "collab-editor", title: "Collaborative document editor", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a Google Docs-style editor where several people edit the same document at once and see each other's changes live.",
     variants: { sde1: "Real-time sync for a few editors with a central server.", sde2: "Conflict resolution (OT or CRDT), offline edits, history/versioning and very large documents." },
     functional: ["Open and edit a document together", "See others' cursors and changes within ~200 ms", "Version history"],
@@ -146,7 +146,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Last-write-wins on whole documents.", "Sending the whole document on every keystroke.", "No ordering of operations.", "No history.", "Ignoring reconnects."],
   },
   {
-    slug: "youtube", title: "Video streaming (YouTube-style)", kind: "hld", level: "Advanced", status: "draft",
+    slug: "youtube", title: "Video streaming (YouTube-style)", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a video platform: creators upload videos, viewers stream them smoothly on any device.",
     variants: { sde1: "Upload, transcode, stream via CDN.", sde2: "Adaptive bitrate at global scale, resumable uploads, view counts, recommendations hooks and cost control." },
     functional: ["Upload videos (up to hours long)", "Stream on any device and network", "View counts"],
@@ -163,7 +163,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Streaming one big MP4 to everyone.", "Transcoding synchronously during upload.", "No CDN.", "Counting views with a database write per view.", "Ignoring upload failures on mobile."],
   },
   {
-    slug: "upi-payments", title: "UPI-style payments", kind: "hld", level: "Advanced", status: "draft",
+    slug: "upi-payments", title: "UPI-style payments", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design the payment-processing core of a UPI-style app: send money between bank accounts reliably and exactly once.",
     variants: { sde1: "Pay a person or merchant; never charge twice; show status.", sde2: "Ledger design, idempotency end to end, reconciliation with banks, timeouts in unknown state and peak loads." },
     functional: ["Pay to a VPA/merchant", "Show payment status (pending, success, failed)", "Refunds"],
@@ -180,7 +180,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Retrying payments without an idempotency key.", "Updating a balance column in place with no ledger.", "Treating a timeout as a failure.", "No reconciliation.", "Eventual consistency for money movement."],
   },
   {
-    slug: "flash-sale", title: "Flash sale with limited inventory", kind: "hld", level: "Advanced", status: "draft",
+    slug: "flash-sale", title: "Flash sale with limited inventory", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a flash sale (Big Billion Days style) where 1,000 discounted phones sell to millions of users in seconds, never overselling.",
     variants: { sde1: "Reserve stock correctly and handle the traffic spike.", sde2: "Queueing/virtual waiting room, reservation expiry, fairness, bot defence and payment-failure release." },
     functional: ["Users try to buy at sale start", "Reserve a unit, pay within N minutes, else release", "Show sold out clearly"],
@@ -197,7 +197,7 @@ export const NEW_CASES: Full[] = [
     mistakes: ["Read-then-update stock (race → oversell).", "Sending all traffic to the database.", "No reservation expiry.", "No bot or per-user limits.", "Forgetting to release stock on payment failure."],
   },
   {
-    slug: "food-delivery", title: "Food delivery (order, dispatch, ETA)", kind: "hld", level: "Advanced", status: "draft",
+    slug: "food-delivery", title: "Food delivery (order, dispatch, ETA)", kind: "hld", level: "Advanced", status: "live",
     prompt: "Design a food delivery platform's core: placing an order, the restaurant accepting it, assigning a delivery partner and showing live ETA.",
     variants: { sde1: "Order flow and assigning the nearest available partner.", sde2: "Batching orders, ETA prediction, live tracking at dinner peak across cities, and failure handling between services." },
     functional: ["Browse and order from a restaurant", "Restaurant accepts and prepares", "Assign a delivery partner; live tracking and ETA"],

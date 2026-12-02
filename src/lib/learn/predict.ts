@@ -348,7 +348,7 @@ cout << n << " " << r << "\\n";`, "0 0", "&& doesn't evaluate the right side whe
 ];
 
 export const PREDICT_BY_ID: Record<string, PredictItem> = Object.fromEntries(PREDICT.map((p) => [p.id, p]));
-export const predictMeta = (p: PredictItem): ContentMeta => ({ id: contentId("predict-output", p.id), version: p.version ?? 1, type: "predict-output", tags: [p.lang], status: p.status ?? "draft" });
+export const predictMeta = (p: PredictItem): ContentMeta => ({ id: contentId("predict-output", p.id), version: p.version ?? 1, type: "predict-output", tags: [p.lang], status: p.status ?? "live" });
 
 /** Full runnable programs for verification. */
 export function predictProgram(p: PredictItem, cls = "Main"): string {

@@ -318,7 +318,7 @@ export const PRIMERS: Primer[] = [
 ];
 
 export const PRIMER_BY_SLUG: Record<string, Primer> = Object.fromEntries(PRIMERS.map((p) => [p.slug, p]));
-export const primerMeta = (p: Primer): ContentMeta => ({ id: contentId("primer", p.slug), version: p.version ?? 1, type: "primer", tags: ["system-design"], status: p.status ?? "draft" });
+export const primerMeta = (p: Primer): ContentMeta => ({ id: contentId("primer", p.slug), version: p.version ?? 1, type: "primer", tags: ["system-design"], status: p.status ?? "live" });
 
 /** Check questions for the page: no answer key, options in a random display order. */
 export function primerQuestions(p: Primer): { q: string; options: string[]; order: number[] }[] {

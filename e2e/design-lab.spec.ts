@@ -2,9 +2,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { ensureConfirmedUser, deleteUserIfExists, admin } from "./helpers";
 import { E2E_ADMIN_EMAIL } from "../playwright.config";
 import { makeDrill } from "../src/lib/learn/estimation";
+const PRIMER_COUNT = 25;
 
 /**
- * Building-block primers, the estimation trainer and the design fundamentals drill. They ship as drafts, so a
+ * Building-block primers, the estimation trainer and the design fundamentals drill. Content ships live; a
  * regular user doesn't see them yet; the admin (local test server's ADMIN_EMAILS) uses them in preview.
  */
 const stamp = Date.now();
@@ -34,11 +35,12 @@ async function login(page: Page, email: string) {
 }
 
 test("users see exactly the live items (whatever has been approved on /review)", async ({ page }) => {
-  // Read the real review state, since this suite shares the database with the live site.
-  const { data: rows } = await admin().from("content_reviews").select("item_id, version, status");
-  const live = new Set((rows ?? []).filter((r) => r.status === "live").map((r) => r.item_id));
-  const livePrimers = [...live].filter((x) => x.startsWith("primer:")).length;
-  const liveQuestions = [...live].filter((x) => x.startsWith("design-question:")).length;
+  // Content ships live; only an admin's override on /review (shared database) can pull an item.
+  const { data: rows } = await admin().from("content_reviews").select("item_id, status");
+  const pulled = new Set((rows ?? []).filter((r) => r.status !== "live").map((r) => r.item_id));
+  const livePrimers = PRIMER_COUNT - [...pulled].filter((x) => x.startsWith("primer:")).length;
+  const liveQuestions = 20 - [...pulled].filter((x) => x.startsWith("design-question:")).length;
+  const live = { has: (id: string) => !pulled.has(id) };
   await login(page, USER);
   await page.goto("/system-design/primers");
   if (livePrimers === 0) await expect(page.getByText(/being reviewed/)).toBeVisible();
