@@ -66,7 +66,14 @@ fs.mkdirSync(OUT, { recursive: true });
 let stale = false;
 for (const [name, content] of Object.entries(outputs)) {
   const p = path.join(OUT, name);
-  if (check) { if (!fs.existsSync(p) || fs.readFileSync(p, "utf8") !== content) { console.error(`${name} is out of date — run node scripts/build-packs.mjs`); stale = true; } }
+  if (check) {
+    const cur = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
+    // Deflate output differs between zlib builds, so the vendored entries are compared by path, CRC-32 and size.
+    const same = name === "vendor.generated.ts"
+      ? (() => { try { const m = /= (\[.*\]);\n$/s.exec(cur); const old = JSON.parse(m[1]); return JSON.stringify(old.map((e) => e.slice(0, 3))) === JSON.stringify(entries.map((e) => e.slice(0, 3))); } catch { return false; } })()
+      : cur === content;
+    if (!same) { console.error(`${name} is out of date — run node scripts/build-packs.mjs`); stale = true; }
+  }
   else fs.writeFileSync(p, content);
 }
 if (stale) process.exit(1);
