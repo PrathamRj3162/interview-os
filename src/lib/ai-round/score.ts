@@ -16,7 +16,8 @@ export function processScore(events: RoundEvent[], startedAt: number): { total: 
   const ev = [...events].sort((a, b) => a.at - b.at);
   const submitAt = ev.find((e) => e.type === "submit")?.at ?? Infinity;
   const ranAll = ev.some((e) => e.type === "run_all" && e.at <= submitAt);
-  const firstAppEdit = ev.find((e) => e.type === "edit" && String(e.payload.path ?? "").startsWith("app/"))?.at ?? Infinity;
+  const isApp = (p: string) => /^(app|src)\//.test(p);
+  const firstAppEdit = ev.find((e) => e.type === "edit" && isApp(String(e.payload.path ?? "")))?.at ?? Infinity;
   const readTests = ev.some((e) => e.type === "open_file" && String(e.payload.path ?? "").startsWith("tests/") && e.at <= firstAppEdit) || ev.some((e) => (e.type === "run_all" || e.type === "run") && e.at <= firstAppEdit);
   // Progress: a run whose visible-pass count beats every earlier run.
   const runs = ev.filter((e) => e.type === "run_all" || e.type === "run");
@@ -68,6 +69,6 @@ export function bugOutcomes(map: BugMap, perTest: Record<string, boolean>, event
     const fixed = b.visible.every((t) => perTest[t] === true);
     const hiddenFailing = b.hidden.filter((t) => perTest[t] === false).length;
     const first = runs.find((r) => b.visible.every((t) => !(r.payload.failing as string[]).includes(t)) && Number(r.payload.total) > 0);
-    return { id, kind: kinds[id] ?? id, symptom: b.symptom, fixed, hiddenStillFailing: hiddenFailing, hiddenTotal: b.hidden.length, fixedAtMin: fixed && first ? Math.max(0, Math.round((first.at - startedAt) / 60_000)) : null };
+    return { id, kind: kinds[id] ?? id, symptom: b.symptom, inTicket: b.inTicket !== false, fixed, hiddenStillFailing: hiddenFailing, hiddenTotal: b.hidden.length, fixedAtMin: fixed && first ? Math.max(0, Math.round((first.at - startedAt) / 60_000)) : null };
   });
 }

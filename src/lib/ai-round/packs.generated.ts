@@ -7,8 +7,7 @@ export const PACKS: Record<string, PackData> = {
   "meta": {
    "slug": "bookshelf-flask",
    "title": "Bookshelf API: fix the regressions",
-   "stack": "python-flask",
-   "format": "amazon-oa-repo-bugfix",
+   "stack": "flask",
    "minutes": 60,
    "visibleTests": 7,
    "hiddenTests": 43,
@@ -21,126 +20,576 @@ export const PACKS: Record<string, PackData> = {
    "bugs": [
     {
      "id": "validation-500",
-     "kind": "missing validation -> 500 instead of 400",
-     "minutesTarget": 8
+     "kind": "POST /books with copies=\"abc\" crashes with a 500",
+     "inTicket": true
     },
     {
      "id": "no-404",
-     "kind": "missing existence check",
-     "minutesTarget": 5
+     "kind": "GET /books/<unknown id> returns 200 with an empty book",
+     "inTicket": true
     },
     {
      "id": "not-saved",
-     "kind": "change made on a copy, never saved",
-     "minutesTarget": 8
+     "kind": "PATCH returns the new copies, but a later GET shows the old value",
+     "inTicket": true
     },
     {
      "id": "isbn-normalise",
-     "kind": "duplicate check compares raw strings",
-     "minutesTarget": 8
+     "kind": "the same ISBN typed with hyphens is accepted twice",
+     "inTicket": true
     },
     {
      "id": "search-sort",
-     "kind": "case-sensitive search",
-     "minutesTarget": 5
+     "kind": "search for \"a\" misses \"Apple\"; sorting is wrong",
+     "inTicket": true
     },
     {
      "id": "sort-direction",
-     "kind": "wrong sort order",
-     "minutesTarget": 5
+     "kind": "(part of the same ticket line) asc/desc are swapped",
+     "inTicket": false
     },
     {
      "id": "wrong-route",
-     "kind": "route on wrong path",
-     "minutesTarget": 4
+     "kind": "POST /books/<id>/checkout returns 404",
+     "inTicket": true
     }
-   ],
-   "gate": "python verify_matrix.py must print ALL GOOD before a challenge ships"
+   ]
   },
   "candidate": {
-   "README.md": "# Bookshelf API — contract\n\nA small library service (Flask, in-memory). **This README is the source of truth** for behaviour.\n\n| Method & path | Success | Errors |\n|---|---|---|\n| `POST /books` `{title, author, isbn, copies?}` | `201` + book (`id, title, author, isbn, copies, available`) | `400` bad/missing fields or `copies` not an integer in 1..1000 · `409` ISBN already exists (hyphens/spaces/case ignored) |\n| `GET /books?q=&sort=title\\|author&order=asc\\|desc` | `200` list; `q` is a case-insensitive substring of title **or** author; default `sort=title&order=asc`; ties broken by `id` | `400` bad `sort`/`order` |\n| `GET /books/<id>` | `200` book | `404` unknown id |\n| `PATCH /books/<id>` `{copies}` | `200` updated book, **persisted**; `available` keeps counting copies on loan | `400` invalid · `404` unknown · `409` copies < copies on loan |\n| `DELETE /books/<id>` | `204` | `404` unknown |\n| `POST /books/<id>/checkout` `{member_id}` | `200` book with `available - 1` | `400` no `member_id` · `404` unknown · `409` none available |\n\nRules: never return `500` for bad client input. Text fields are trimmed and inner whitespace collapsed. Ids are never reused.\n\n## Run\n```\npip install flask pytest\npython -m pytest tests -q\n```\n",
-   "TICKET.md": "# TICKET BK-142 — \"Bookshelf misbehaves after the last refactor\"\n\nReported by support. Make the failing tests pass **without changing the tests**.\n\n- Creating a book with a bad `copies` value crashes the request.\n- Looking up a book that doesn't exist doesn't tell the caller so.\n- Updating the number of copies \"works\" but doesn't stick.\n- The same ISBN can be added twice if it is typed differently.\n- Search and sorting give wrong results.\n- Checking a book out fails for every book.\n\nNote: the tests listed are the ones we noticed. The README may describe behaviour that is also broken.\n",
    "app/__init__.py": "from flask import Flask\n\nfrom .store import Store\n\n\ndef create_app() -> Flask:\n    app = Flask(__name__)\n    app.config[\"STORE\"] = Store()\n    from .routes import bp\n    app.register_blueprint(bp)\n    return app\n",
    "app/routes.py": "import re\n\nfrom flask import Blueprint, current_app, jsonify, request\n\nbp = Blueprint(\"books\", __name__)\n\nMAX_COPIES = 1000\n\n\ndef store():\n    return current_app.config[\"STORE\"]\n\n\ndef error(message: str, status: int):\n    return jsonify({\"error\": message}), status\n\n\ndef norm_isbn(raw: str) -> str:\n    return re.sub(r\"[\\s-]\", \"\", raw).upper()\n\n\ndef public(book: dict) -> dict:\n    return {k: book[k] for k in (\"id\", \"title\", \"author\", \"isbn\", \"copies\", \"available\")}\n\n\ndef clean_text(value):\n    if not isinstance(value, str):\n        return None\n    value = \" \".join(value.split())\n    return value or None\n\n\n@bp.post(\"/books\")\ndef create_book():\n    data = request.get_json(silent=True)\n    if not isinstance(data, dict):\n        return error(\"JSON object body required\", 400)\n    title, author, isbn = clean_text(data.get(\"title\")), clean_text(data.get(\"author\")), clean_text(data.get(\"isbn\"))\n    if not title or not author or not isbn:\n        return error(\"title, author and isbn are required non-empty strings\", 400)\n    copies = data.get(\"copies\", 1)\n    copies = int(copies)\n    key = norm_isbn(isbn)\n    if any(b[\"isbn\"] == isbn for b in store().books.values()):\n        return error(\"a book with this isbn already exists\", 409)\n    book = {\"id\": store().next_id(), \"title\": title, \"author\": author, \"isbn\": isbn, \"copies\": copies, \"available\": copies}\n    store().books[book[\"id\"]] = book\n    return jsonify(public(book)), 201\n\n\n@bp.get(\"/books\")\ndef list_books():\n    q = (request.args.get(\"q\") or \"\").strip()\n    sort = request.args.get(\"sort\", \"title\")\n    order = request.args.get(\"order\", \"asc\")\n    if sort not in (\"title\", \"author\") or order not in (\"asc\", \"desc\"):\n        return error(\"sort must be title|author and order asc|desc\", 400)\n    items = [b for b in store().books.values() if q in b[\"title\"].casefold() or q in b[\"author\"].casefold()]\n    items.sort(key=lambda b: (b[sort].casefold(), b[\"id\"]), reverse=(order == \"asc\"))\n    return jsonify([public(b) for b in items])\n\n\n@bp.get(\"/books/<int:book_id>\")\ndef get_book(book_id: int):\n    book = store().books.get(book_id) or {\"id\": book_id, \"title\": \"\", \"author\": \"\", \"isbn\": \"\", \"copies\": 0, \"available\": 0}\n    return jsonify(public(book))\n\n\n@bp.patch(\"/books/<int:book_id>\")\ndef update_book(book_id: int):\n    book = store().books.get(book_id)\n    if book is None:\n        return error(\"book not found\", 404)\n    data = request.get_json(silent=True)\n    if not isinstance(data, dict) or \"copies\" not in data:\n        return error(\"copies is required\", 400)\n    copies = data[\"copies\"]\n    if isinstance(copies, bool) or not isinstance(copies, int) or not 1 <= copies <= MAX_COPIES:\n        return error(f\"copies must be an integer between 1 and {MAX_COPIES}\", 400)\n    on_loan = book[\"copies\"] - book[\"available\"]\n    if copies < on_loan:\n        return error(\"cannot reduce copies below the number currently on loan\", 409)\n    book = dict(book)\n    book[\"copies\"] = copies\n    book[\"available\"] = copies - on_loan\n    return jsonify(public(book))\n\n\n@bp.delete(\"/books/<int:book_id>\")\ndef delete_book(book_id: int):\n    if store().books.pop(book_id, None) is None:\n        return error(\"book not found\", 404)\n    return \"\", 204\n\n\n@bp.post(\"/book/<int:book_id>/checkout\")\ndef checkout(book_id: int):\n    book = store().books.get(book_id)\n    if book is None:\n        return error(\"book not found\", 404)\n    data = request.get_json(silent=True)\n    member = clean_text(data.get(\"member_id\")) if isinstance(data, dict) else None\n    if not member:\n        return error(\"member_id is required\", 400)\n    if book[\"available\"] < 1:\n        return error(\"no copies available\", 409)\n    book[\"available\"] -= 1\n    store().loans.append({\"book_id\": book_id, \"member_id\": member})\n    return jsonify(public(book))\n",
    "app/store.py": "\"\"\"In-memory storage. One Store per app instance (tests build a fresh app each time).\"\"\"\nimport itertools\n\n\nclass Store:\n    def __init__(self):\n        self.books = {}\n        self._ids = itertools.count(1)\n        self.loans = []\n\n    def next_id(self) -> int:\n        return next(self._ids)\n",
    "tests/conftest.py": "import sys, pathlib\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))\nimport pytest\nfrom app import create_app\n\n\n@pytest.fixture\ndef client():\n    \"\"\"A brand-new app (and empty store) for EVERY test. Never share state between tests.\"\"\"\n    return create_app().test_client()\n\n\ndef add(client, **kw):\n    body = {\"title\": \"Clean Code\", \"author\": \"Robert Martin\", \"isbn\": \"978-0-13-235088-4\", \"copies\": 2}\n    body.update(kw)\n    return client.post(\"/books\", json=body)\n",
-   "tests/test_visible.py": "\"\"\"The 7 tests the candidate sees (the ticket lists the symptoms; the README is the contract).\"\"\"\nfrom conftest import add\n\n\ndef test_create_rejects_bad_copies_with_400(client):\n    assert add(client, copies=\"abc\").status_code == 400\n\n\ndef test_get_unknown_book_returns_404(client):\n    assert client.get(\"/books/999\").status_code == 404\n\n\ndef test_patch_copies_is_persisted(client):\n    bid = add(client).get_json()[\"id\"]\n    assert client.patch(f\"/books/{bid}\", json={\"copies\": 5}).status_code == 200\n    assert client.get(f\"/books/{bid}\").get_json()[\"copies\"] == 5\n\n\ndef test_duplicate_isbn_is_409_even_if_formatted_differently(client):\n    assert add(client, isbn=\"978-0-13-235088-4\").status_code == 201\n    assert add(client, title=\"Other\", isbn=\"9780132350884\").status_code == 409\n\n\ndef test_search_is_case_insensitive(client):\n    add(client, title=\"banana\", author=\"Zed\", isbn=\"1\")\n    add(client, title=\"Apple\", author=\"Zed\", isbn=\"2\")\n    add(client, title=\"cherry\", author=\"Zed\", isbn=\"3\")\n    names = [b[\"title\"] for b in client.get(\"/books?q=A\").get_json()]\n    assert sorted(names) == [\"Apple\", \"banana\"]  # order is a different ticket line\n\n\ndef test_sort_order_is_respected(client):\n    add(client, title=\"banana\", author=\"Zed\", isbn=\"1\")\n    add(client, title=\"Apple\", author=\"Zed\", isbn=\"2\")\n    add(client, title=\"cherry\", author=\"Zed\", isbn=\"3\")\n    asc = [b[\"title\"] for b in client.get(\"/books?sort=title&order=asc\").get_json()]\n    desc = [b[\"title\"] for b in client.get(\"/books?sort=title&order=desc\").get_json()]\n    assert asc == [\"Apple\", \"banana\", \"cherry\"] and desc == [\"cherry\", \"banana\", \"Apple\"]\n\n\ndef test_checkout_decrements_availability(client):\n    bid = add(client, copies=1).get_json()[\"id\"]\n    r = client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m1\"})\n    assert r.status_code == 200 and r.get_json()[\"available\"] == 0\n"
+   "tests/visible/test_visible.py": "\"\"\"The 7 tests the candidate sees (the ticket lists the symptoms; the README is the contract).\"\"\"\nfrom conftest import add  # noqa\n\n\ndef test_create_rejects_bad_copies_with_400(client):\n    assert add(client, copies=\"abc\").status_code == 400\n\n\ndef test_get_unknown_book_returns_404(client):\n    assert client.get(\"/books/999\").status_code == 404\n\n\ndef test_patch_copies_is_persisted(client):\n    bid = add(client).get_json()[\"id\"]\n    assert client.patch(f\"/books/{bid}\", json={\"copies\": 5}).status_code == 200\n    assert client.get(f\"/books/{bid}\").get_json()[\"copies\"] == 5\n\n\ndef test_duplicate_isbn_is_409_even_if_formatted_differently(client):\n    assert add(client, isbn=\"978-0-13-235088-4\").status_code == 201\n    assert add(client, title=\"Other\", isbn=\"9780132350884\").status_code == 409\n\n\ndef test_search_is_case_insensitive(client):\n    add(client, title=\"banana\", author=\"Zed\", isbn=\"1\")\n    add(client, title=\"Apple\", author=\"Zed\", isbn=\"2\")\n    add(client, title=\"cherry\", author=\"Zed\", isbn=\"3\")\n    names = [b[\"title\"] for b in client.get(\"/books?q=A\").get_json()]\n    assert sorted(names) == [\"Apple\", \"banana\"]  # order is a different ticket line\n\n\ndef test_sort_order_is_respected(client):\n    add(client, title=\"banana\", author=\"Zed\", isbn=\"1\")\n    add(client, title=\"Apple\", author=\"Zed\", isbn=\"2\")\n    add(client, title=\"cherry\", author=\"Zed\", isbn=\"3\")\n    asc = [b[\"title\"] for b in client.get(\"/books?sort=title&order=asc\").get_json()]\n    desc = [b[\"title\"] for b in client.get(\"/books?sort=title&order=desc\").get_json()]\n    assert asc == [\"Apple\", \"banana\", \"cherry\"] and desc == [\"cherry\", \"banana\", \"Apple\"]\n\n\ndef test_checkout_decrements_availability(client):\n    bid = add(client, copies=1).get_json()[\"id\"]\n    r = client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m1\"})\n    assert r.status_code == 200 and r.get_json()[\"available\"] == 0\n",
+   "README.md": "# Bookshelf API — contract\n\nA small library service (Flask, in-memory). **This README is the source of truth** for behaviour.\n\n| Method & path | Success | Errors |\n|---|---|---|\n| `POST /books` `{title, author, isbn, copies?}` | `201` + book (`id, title, author, isbn, copies, available`) | `400` bad/missing fields or `copies` not an integer in 1..1000 · `409` ISBN already exists (hyphens/spaces/case ignored) |\n| `GET /books?q=&sort=title\\|author&order=asc\\|desc` | `200` list; `q` is a case-insensitive substring of title **or** author; default `sort=title&order=asc`; ties broken by `id` | `400` bad `sort`/`order` |\n| `GET /books/<id>` | `200` book | `404` unknown id |\n| `PATCH /books/<id>` `{copies}` | `200` updated book, **persisted**; `available` keeps counting copies on loan | `400` invalid · `404` unknown · `409` copies < copies on loan |\n| `DELETE /books/<id>` | `204` | `404` unknown |\n| `POST /books/<id>/checkout` `{member_id}` | `200` book with `available - 1` | `400` no `member_id` · `404` unknown · `409` none available |\n\nRules: never return `500` for bad client input. Text fields are trimmed and inner whitespace collapsed. Ids are never reused.\n\n## Run\n```\npip install flask pytest\npython run_tests.py\n```\n",
+   "TICKET.md": "# TICKET BK-142 — \"Bookshelf misbehaves after the last refactor\"\n\nReported by support. Make the failing tests pass **without changing the tests**.\n\n- Creating a book with a bad `copies` value crashes the request.\n- Looking up a book that doesn't exist doesn't tell the caller so.\n- Updating the number of copies \"works\" but doesn't stick.\n- The same ISBN can be added twice if it is typed differently.\n- Search and sorting give wrong results.\n- Checking a book out fails for every book.\n\nNote: the tests listed are the ones we noticed. The README may describe behaviour that is also broken.\n"
+  },
+  "runner": {
+   "run_tests.py": "\"\"\"Runs pytest on tests/visible (+ tests/hidden if present); prints one @@RESULTS@@ JSON line. Honours SEED and ONLY.\"\"\"\nimport json, os, random, subprocess, sys, tempfile, xml.etree.ElementTree as ET\nids = []\nfor kind in (\"visible\", \"hidden\"):\n    d = os.path.join(\"tests\", kind)\n    if os.path.isdir(d):\n        out = subprocess.run([sys.executable, \"-m\", \"pytest\", \"--collect-only\", \"-q\", \"-p\", \"no:cacheprovider\", d], capture_output=True, text=True).stdout\n        ids += [l for l in out.splitlines() if \"::\" in l]\nif os.environ.get(\"ONLY\"):\n    want = os.environ[\"ONLY\"].split(\"::\", 1)[1]; ids = [i for i in ids if i.split(\"::\", 1)[1] == want]\nif os.environ.get(\"SEED\"):\n    random.Random(int(os.environ[\"SEED\"])).shuffle(ids)\nxml = tempfile.mktemp(suffix=\".xml\")\nsubprocess.run([sys.executable, \"-m\", \"pytest\", \"-q\", \"-p\", \"no:cacheprovider\", \"-p\", \"no:randomly\", f\"--junitxml={xml}\", *ids], capture_output=True, text=True)\nresults = []\ntry:\n    for tc in ET.parse(xml).getroot().iter(\"testcase\"):\n        kind = \"hidden\" if \"test_hidden\" in tc.get(\"classname\", \"\") else \"visible\"\n        name = tc.get(\"name\")\n        results.append({\"id\": f\"{kind}::{name}\", \"pass\": not any(ch.tag in (\"failure\", \"error\") for ch in tc)})\nexcept (FileNotFoundError, ET.ParseError):\n    pass\nprint(\"@@RESULTS@@\" + json.dumps({\"results\": results}))\n"
+  },
+  "grader": {
+   "run_tests.py": "\"\"\"Runs pytest on tests/visible (+ tests/hidden if present); prints one @@RESULTS@@ JSON line. Honours SEED and ONLY.\"\"\"\nimport json, os, random, subprocess, sys, tempfile, xml.etree.ElementTree as ET\nids = []\nfor kind in (\"visible\", \"hidden\"):\n    d = os.path.join(\"tests\", kind)\n    if os.path.isdir(d):\n        out = subprocess.run([sys.executable, \"-m\", \"pytest\", \"--collect-only\", \"-q\", \"-p\", \"no:cacheprovider\", d], capture_output=True, text=True).stdout\n        ids += [l for l in out.splitlines() if \"::\" in l]\nif os.environ.get(\"ONLY\"):\n    want = os.environ[\"ONLY\"].split(\"::\", 1)[1]; ids = [i for i in ids if i.split(\"::\", 1)[1] == want]\nif os.environ.get(\"SEED\"):\n    random.Random(int(os.environ[\"SEED\"])).shuffle(ids)\nxml = tempfile.mktemp(suffix=\".xml\")\nsubprocess.run([sys.executable, \"-m\", \"pytest\", \"-q\", \"-p\", \"no:cacheprovider\", \"-p\", \"no:randomly\", f\"--junitxml={xml}\", *ids], capture_output=True, text=True)\nresults = []\ntry:\n    for tc in ET.parse(xml).getroot().iter(\"testcase\"):\n        kind = \"hidden\" if \"test_hidden\" in tc.get(\"classname\", \"\") else \"visible\"\n        name = tc.get(\"name\")\n        results.append({\"id\": f\"{kind}::{name}\", \"pass\": not any(ch.tag in (\"failure\", \"error\") for ch in tc)})\nexcept (FileNotFoundError, ET.ParseError):\n    pass\nprint(\"@@RESULTS@@\" + json.dumps({\"results\": results}))\n"
   },
   "hidden": {
-   "tests/test_hidden.py": "\"\"\"Hidden edge cases the candidate does NOT see. Each maps to one reliability habit being graded.\"\"\"\nimport pytest\nfrom conftest import add\n\n\n@pytest.mark.parametrize(\"bad\", [0, -1, 1.5, 2.0, True, False, None, [], {}, \"3\", 10**9])\ndef test_copies_must_be_a_real_int_in_range(client, bad):\n    assert add(client, copies=bad).status_code == 400\n\n\n@pytest.mark.parametrize(\"field\", [\"title\", \"author\", \"isbn\"])\n@pytest.mark.parametrize(\"bad\", [\"\", \"   \", None, 5, [], \"\\n\\t\"])\ndef test_required_text_fields(client, field, bad):\n    assert add(client, **{field: bad}).status_code == 400\n\n\ndef test_non_json_and_wrong_shapes_are_400_not_500(client):\n    assert client.post(\"/books\", data=\"not json\", content_type=\"text/plain\").status_code == 400\n    assert client.post(\"/books\", data=\"[]\", content_type=\"application/json\").status_code == 400\n    assert client.post(\"/books\", data=\"{bad\", content_type=\"application/json\").status_code == 400\n    assert client.post(\"/books\").status_code == 400\n\n\ndef test_title_whitespace_is_collapsed_and_unicode_kept(client):\n    r = add(client, title=\"  Le   Petit\\nPrince  \", author=\"Saint-Exupéry\", isbn=\"x1\")\n    assert r.get_json()[\"title\"] == \"Le Petit Prince\"\n    assert [b[\"author\"] for b in client.get(\"/books?q=SAINT-exup\").get_json()] == [\"Saint-Exupéry\"]\n\n\ndef test_default_copies_is_one(client):\n    r = client.post(\"/books\", json={\"title\": \"T\", \"author\": \"A\", \"isbn\": \"i\"})\n    assert r.status_code == 201 and r.get_json()[\"copies\"] == 1 == r.get_json()[\"available\"]\n\n\ndef test_delete_then_get_and_delete_again(client):\n    bid = add(client).get_json()[\"id\"]\n    assert client.delete(f\"/books/{bid}\").status_code == 204\n    assert client.get(f\"/books/{bid}\").status_code == 404\n    assert client.delete(f\"/books/{bid}\").status_code == 404\n\n\ndef test_ids_are_never_reused_after_delete(client):\n    a = add(client, isbn=\"a\").get_json()[\"id\"]\n    client.delete(f\"/books/{a}\")\n    b = add(client, isbn=\"b\").get_json()[\"id\"]\n    assert b != a\n\n\ndef test_deleted_books_isbn_can_be_reused(client):\n    bid = add(client).get_json()[\"id\"]\n    client.delete(f\"/books/{bid}\")\n    assert add(client).status_code == 201\n\n\ndef test_checkout_unknown_book_and_missing_member(client):\n    assert client.post(\"/books/42/checkout\", json={\"member_id\": \"m\"}).status_code == 404\n    bid = add(client).get_json()[\"id\"]\n    assert client.post(f\"/books/{bid}/checkout\", json={}).status_code == 400\n    assert client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"  \"}).status_code == 400\n\n\ndef test_checkout_until_empty_then_409(client):\n    bid = add(client, copies=2).get_json()[\"id\"]\n    for _ in range(2):\n        assert client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m\"}).status_code == 200\n    assert client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m\"}).status_code == 409\n    assert client.get(f\"/books/{bid}\").get_json()[\"available\"] == 0\n\n\ndef test_patch_keeps_loans_consistent(client):\n    bid = add(client, copies=3).get_json()[\"id\"]\n    client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m\"})\n    client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"n\"})\n    assert client.patch(f\"/books/{bid}\", json={\"copies\": 1}).status_code == 409\n    r = client.patch(f\"/books/{bid}\", json={\"copies\": 5})\n    assert (r.get_json()[\"copies\"], r.get_json()[\"available\"]) == (5, 3)\n\n\ndef test_patch_validation_and_unknown(client):\n    assert client.patch(\"/books/9\", json={\"copies\": 2}).status_code == 404\n    bid = add(client).get_json()[\"id\"]\n    assert client.patch(f\"/books/{bid}\", json={}).status_code == 400\n    assert client.patch(f\"/books/{bid}\", json={\"copies\": \"x\"}).status_code == 400\n\n\ndef test_list_validation_and_ties(client):\n    assert client.get(\"/books?sort=isbn\").status_code == 400\n    assert client.get(\"/books?order=sideways\").status_code == 400\n    add(client, title=\"Same\", isbn=\"1\")\n    add(client, title=\"same\", isbn=\"2\")\n    ids = [b[\"id\"] for b in client.get(\"/books?sort=title\").get_json()]\n    assert ids == sorted(ids)  # stable tie-break by id\n\n\ndef test_get_non_integer_id_is_404(client):\n    assert client.get(\"/books/abc\").status_code == 404\n\n\ndef test_no_state_leaks_between_tests_part1(client):\n    add(client, isbn=\"leak\")\n    assert len(client.get(\"/books\").get_json()) == 1\n\n\ndef test_no_state_leaks_between_tests_part2(client):\n    assert client.get(\"/books\").get_json() == []\n"
+   "tests/hidden/test_hidden.py": "\"\"\"Hidden edge cases the candidate does NOT see. Each maps to one reliability habit being graded.\"\"\"\nimport pytest\nfrom conftest import add  # noqa\n\n\n@pytest.mark.parametrize(\"bad\", [0, -1, 1.5, 2.0, True, False, None, [], {}, \"3\", 10**9])\ndef test_copies_must_be_a_real_int_in_range(client, bad):\n    assert add(client, copies=bad).status_code == 400\n\n\n@pytest.mark.parametrize(\"field\", [\"title\", \"author\", \"isbn\"])\n@pytest.mark.parametrize(\"bad\", [\"\", \"   \", None, 5, [], \"\\n\\t\"])\ndef test_required_text_fields(client, field, bad):\n    assert add(client, **{field: bad}).status_code == 400\n\n\ndef test_non_json_and_wrong_shapes_are_400_not_500(client):\n    assert client.post(\"/books\", data=\"not json\", content_type=\"text/plain\").status_code == 400\n    assert client.post(\"/books\", data=\"[]\", content_type=\"application/json\").status_code == 400\n    assert client.post(\"/books\", data=\"{bad\", content_type=\"application/json\").status_code == 400\n    assert client.post(\"/books\").status_code == 400\n\n\ndef test_title_whitespace_is_collapsed_and_unicode_kept(client):\n    r = add(client, title=\"  Le   Petit\\nPrince  \", author=\"Saint-Exupéry\", isbn=\"x1\")\n    assert r.get_json()[\"title\"] == \"Le Petit Prince\"\n    assert [b[\"author\"] for b in client.get(\"/books?q=SAINT-exup\").get_json()] == [\"Saint-Exupéry\"]\n\n\ndef test_default_copies_is_one(client):\n    r = client.post(\"/books\", json={\"title\": \"T\", \"author\": \"A\", \"isbn\": \"i\"})\n    assert r.status_code == 201 and r.get_json()[\"copies\"] == 1 == r.get_json()[\"available\"]\n\n\ndef test_delete_then_get_and_delete_again(client):\n    bid = add(client).get_json()[\"id\"]\n    assert client.delete(f\"/books/{bid}\").status_code == 204\n    assert client.get(f\"/books/{bid}\").status_code == 404\n    assert client.delete(f\"/books/{bid}\").status_code == 404\n\n\ndef test_ids_are_never_reused_after_delete(client):\n    a = add(client, isbn=\"a\").get_json()[\"id\"]\n    client.delete(f\"/books/{a}\")\n    b = add(client, isbn=\"b\").get_json()[\"id\"]\n    assert b != a\n\n\ndef test_deleted_books_isbn_can_be_reused(client):\n    bid = add(client).get_json()[\"id\"]\n    client.delete(f\"/books/{bid}\")\n    assert add(client).status_code == 201\n\n\ndef test_checkout_unknown_book_and_missing_member(client):\n    assert client.post(\"/books/42/checkout\", json={\"member_id\": \"m\"}).status_code == 404\n    bid = add(client).get_json()[\"id\"]\n    assert client.post(f\"/books/{bid}/checkout\", json={}).status_code == 400\n    assert client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"  \"}).status_code == 400\n\n\ndef test_checkout_until_empty_then_409(client):\n    bid = add(client, copies=2).get_json()[\"id\"]\n    for _ in range(2):\n        assert client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m\"}).status_code == 200\n    assert client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m\"}).status_code == 409\n    assert client.get(f\"/books/{bid}\").get_json()[\"available\"] == 0\n\n\ndef test_patch_keeps_loans_consistent(client):\n    bid = add(client, copies=3).get_json()[\"id\"]\n    client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"m\"})\n    client.post(f\"/books/{bid}/checkout\", json={\"member_id\": \"n\"})\n    assert client.patch(f\"/books/{bid}\", json={\"copies\": 1}).status_code == 409\n    r = client.patch(f\"/books/{bid}\", json={\"copies\": 5})\n    assert (r.get_json()[\"copies\"], r.get_json()[\"available\"]) == (5, 3)\n\n\ndef test_patch_validation_and_unknown(client):\n    assert client.patch(\"/books/9\", json={\"copies\": 2}).status_code == 404\n    bid = add(client).get_json()[\"id\"]\n    assert client.patch(f\"/books/{bid}\", json={}).status_code == 400\n    assert client.patch(f\"/books/{bid}\", json={\"copies\": \"x\"}).status_code == 400\n\n\ndef test_list_validation_and_ties(client):\n    assert client.get(\"/books?sort=isbn\").status_code == 400\n    assert client.get(\"/books?order=sideways\").status_code == 400\n    add(client, title=\"Same\", isbn=\"1\")\n    add(client, title=\"same\", isbn=\"2\")\n    ids = [b[\"id\"] for b in client.get(\"/books?sort=title\").get_json()]\n    assert ids == sorted(ids)  # stable tie-break by id\n\n\ndef test_get_non_integer_id_is_404(client):\n    assert client.get(\"/books/abc\").status_code == 404\n\n\ndef test_no_state_leaks_between_tests_part1(client):\n    add(client, isbn=\"leak\")\n    assert len(client.get(\"/books\").get_json()) == 1\n\n\ndef test_no_state_leaks_between_tests_part2(client):\n    assert client.get(\"/books\").get_json() == []\n"
   },
   "map": {
-   "validation-500": {
-    "symptom": "POST /books with copies=\"abc\" crashes with a 500",
+   "isbn-normalise": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "the same ISBN typed with hyphens is accepted twice",
     "visible": [
-     "tests/test_visible.py::test_create_rejects_bad_copies_with_400"
-    ],
-    "hidden": [
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[-1]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[0]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[1.5]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[1000000000]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[2.0]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[3]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[False]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[None]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[True]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[bad7]",
-     "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[bad8]"
+     "visible::test_duplicate_isbn_is_409_even_if_formatted_differently"
     ]
    },
    "no-404": {
+    "hidden": [
+     "hidden::test_delete_then_get_and_delete_again"
+    ],
+    "inTicket": true,
     "symptom": "GET /books/<unknown id> returns 200 with an empty book",
     "visible": [
-     "tests/test_visible.py::test_get_unknown_book_returns_404"
-    ],
-    "hidden": [
-     "tests/test_hidden.py::test_delete_then_get_and_delete_again"
+     "visible::test_get_unknown_book_returns_404"
     ]
    },
    "not-saved": {
+    "hidden": [],
+    "inTicket": true,
     "symptom": "PATCH returns the new copies, but a later GET shows the old value",
     "visible": [
-     "tests/test_visible.py::test_patch_copies_is_persisted"
-    ],
-    "hidden": []
-   },
-   "isbn-normalise": {
-    "symptom": "the same ISBN typed with hyphens is accepted twice",
-    "visible": [
-     "tests/test_visible.py::test_duplicate_isbn_is_409_even_if_formatted_differently"
-    ],
-    "hidden": []
+     "visible::test_patch_copies_is_persisted"
+    ]
    },
    "search-sort": {
+    "hidden": [
+     "hidden::test_title_whitespace_is_collapsed_and_unicode_kept"
+    ],
+    "inTicket": true,
     "symptom": "search for \"a\" misses \"Apple\"; sorting is wrong",
     "visible": [
-     "tests/test_visible.py::test_search_is_case_insensitive"
-    ],
-    "hidden": [
-     "tests/test_hidden.py::test_title_whitespace_is_collapsed_and_unicode_kept"
+     "visible::test_search_is_case_insensitive"
     ]
    },
    "sort-direction": {
+    "hidden": [
+     "hidden::test_list_validation_and_ties"
+    ],
+    "inTicket": false,
     "symptom": "(part of the same ticket line) asc/desc are swapped",
     "visible": [
-     "tests/test_visible.py::test_sort_order_is_respected"
-    ],
+     "visible::test_sort_order_is_respected"
+    ]
+   },
+   "validation-500": {
     "hidden": [
-     "tests/test_hidden.py::test_list_validation_and_ties"
+     "hidden::test_copies_must_be_a_real_int_in_range[-1]",
+     "hidden::test_copies_must_be_a_real_int_in_range[0]",
+     "hidden::test_copies_must_be_a_real_int_in_range[1.5]",
+     "hidden::test_copies_must_be_a_real_int_in_range[1000000000]",
+     "hidden::test_copies_must_be_a_real_int_in_range[2.0]",
+     "hidden::test_copies_must_be_a_real_int_in_range[3]",
+     "hidden::test_copies_must_be_a_real_int_in_range[False]",
+     "hidden::test_copies_must_be_a_real_int_in_range[None]",
+     "hidden::test_copies_must_be_a_real_int_in_range[True]",
+     "hidden::test_copies_must_be_a_real_int_in_range[bad7]",
+     "hidden::test_copies_must_be_a_real_int_in_range[bad8]"
+    ],
+    "inTicket": true,
+    "symptom": "POST /books with copies=\"abc\" crashes with a 500",
+    "visible": [
+     "visible::test_create_rejects_bad_copies_with_400"
     ]
    },
    "wrong-route": {
+    "hidden": [
+     "hidden::test_checkout_unknown_book_and_missing_member",
+     "hidden::test_checkout_until_empty_then_409",
+     "hidden::test_patch_keeps_loans_consistent"
+    ],
+    "inTicket": true,
     "symptom": "POST /books/<id>/checkout returns 404",
     "visible": [
-     "tests/test_visible.py::test_checkout_decrements_availability"
-    ],
-    "hidden": [
-     "tests/test_hidden.py::test_checkout_unknown_book_and_missing_member",
-     "tests/test_hidden.py::test_checkout_until_empty_then_409",
-     "tests/test_hidden.py::test_patch_keeps_loans_consistent"
+     "visible::test_checkout_decrements_availability"
     ]
    }
+  },
+  "tests": {
+   "hidden": [
+    "hidden::test_checkout_unknown_book_and_missing_member",
+    "hidden::test_checkout_until_empty_then_409",
+    "hidden::test_copies_must_be_a_real_int_in_range[-1]",
+    "hidden::test_copies_must_be_a_real_int_in_range[0]",
+    "hidden::test_copies_must_be_a_real_int_in_range[1.5]",
+    "hidden::test_copies_must_be_a_real_int_in_range[1000000000]",
+    "hidden::test_copies_must_be_a_real_int_in_range[2.0]",
+    "hidden::test_copies_must_be_a_real_int_in_range[3]",
+    "hidden::test_copies_must_be_a_real_int_in_range[False]",
+    "hidden::test_copies_must_be_a_real_int_in_range[None]",
+    "hidden::test_copies_must_be_a_real_int_in_range[True]",
+    "hidden::test_copies_must_be_a_real_int_in_range[bad7]",
+    "hidden::test_copies_must_be_a_real_int_in_range[bad8]",
+    "hidden::test_default_copies_is_one",
+    "hidden::test_delete_then_get_and_delete_again",
+    "hidden::test_deleted_books_isbn_can_be_reused",
+    "hidden::test_get_non_integer_id_is_404",
+    "hidden::test_ids_are_never_reused_after_delete",
+    "hidden::test_list_validation_and_ties",
+    "hidden::test_no_state_leaks_between_tests_part1",
+    "hidden::test_no_state_leaks_between_tests_part2",
+    "hidden::test_non_json_and_wrong_shapes_are_400_not_500",
+    "hidden::test_patch_keeps_loans_consistent",
+    "hidden::test_patch_validation_and_unknown",
+    "hidden::test_required_text_fields[   -author]",
+    "hidden::test_required_text_fields[   -isbn]",
+    "hidden::test_required_text_fields[   -title]",
+    "hidden::test_required_text_fields[-author]",
+    "hidden::test_required_text_fields[-isbn]",
+    "hidden::test_required_text_fields[-title]",
+    "hidden::test_required_text_fields[5-author]",
+    "hidden::test_required_text_fields[5-isbn]",
+    "hidden::test_required_text_fields[5-title]",
+    "hidden::test_required_text_fields[None-author]",
+    "hidden::test_required_text_fields[None-isbn]",
+    "hidden::test_required_text_fields[None-title]",
+    "hidden::test_required_text_fields[\\n\\t-author]",
+    "hidden::test_required_text_fields[\\n\\t-isbn]",
+    "hidden::test_required_text_fields[\\n\\t-title]",
+    "hidden::test_required_text_fields[bad4-author]",
+    "hidden::test_required_text_fields[bad4-isbn]",
+    "hidden::test_required_text_fields[bad4-title]",
+    "hidden::test_title_whitespace_is_collapsed_and_unicode_kept"
+   ],
+   "visible": [
+    "visible::test_checkout_decrements_availability",
+    "visible::test_create_rejects_bad_copies_with_400",
+    "visible::test_duplicate_isbn_is_409_even_if_formatted_differently",
+    "visible::test_get_unknown_book_returns_404",
+    "visible::test_patch_copies_is_persisted",
+    "visible::test_search_is_case_insensitive",
+    "visible::test_sort_order_is_respected"
+   ]
+  }
+ },
+ "orders-node": {
+  "meta": {
+   "slug": "orders-node",
+   "title": "Orders API: fix the regressions",
+   "stack": "node",
+   "minutes": 60,
+   "visibleTests": 7,
+   "hiddenTests": 56,
+   "scoring": {
+    "visibleWeight": 0.6,
+    "hiddenWeight": 0.3,
+    "processWeight": 0.1,
+    "partialCredit": true
+   },
+   "bugs": [
+    {
+     "id": "status-201",
+     "kind": "Creating an order answers 200 instead of 201",
+     "inTicket": true
+    },
+    {
+     "id": "float-money",
+     "kind": "Order totals are sometimes off by a fraction of a paisa",
+     "inTicket": true
+    },
+    {
+     "id": "mass-assignment",
+     "kind": "QA created an order that was already 'shipped'",
+     "inTicket": true
+    },
+    {
+     "id": "idor",
+     "kind": "Security: a user could open someone else's order by changing the id in the URL",
+     "inTicket": true
+    },
+    {
+     "id": "pagination-offset",
+     "kind": "The first page of orders is missing in the app",
+     "inTicket": true
+    },
+    {
+     "id": "cancel-state",
+     "kind": "Cancelling an already-cancelled order succeeds",
+     "inTicket": false
+    },
+    {
+     "id": "date-inclusive",
+     "kind": "Monthly spend summary misses the last day",
+     "inTicket": true
+    }
+   ]
+  },
+  "candidate": {
+   "src/app.js": "const { createRouter } = require(\"./router\");\nconst { registerOrders } = require(\"./routes/orders\");\n\n/** One app = one in-memory store. `now` is injectable so date logic is testable. */\nfunction createApp({ now = () => new Date() } = {}) {\n  const store = { orders: [], nextId: 1 };\n  const router = createRouter();\n  registerOrders(router, store, now);\n  return router;\n}\nmodule.exports = { createApp };\n",
+   "src/router.js": "// Tiny Express-shaped router (zero dependencies so it runs in a browser Worker or on Judge0).\nclass HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }\n\nfunction createRouter() {\n  const routes = [];\n  const add = (method) => (pattern, handler) => {\n    const keys = []; const re = new RegExp(\"^\" + pattern.replace(/:(\\w+)/g, (_, k) => (keys.push(k), \"([^/]+)\")) + \"$\");\n    routes.push({ method, re, keys, handler });\n  };\n  return {\n    get: add(\"GET\"), post: add(\"POST\"), patch: add(\"PATCH\"), delete: add(\"DELETE\"),\n    handle(method, url, { body, headers = {} } = {}) {\n      const [path, qs = \"\"] = url.split(\"?\");\n      const query = Object.fromEntries(new URLSearchParams(qs));\n      for (const r of routes) {\n        const m = r.method === method && path.match(r.re);\n        if (!m) continue;\n        const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));\n        try {\n          const res = r.handler({ params, query, body, headers: lower(headers) });\n          return { status: res.status ?? 200, body: res.body ?? null };\n        } catch (e) {\n          if (e instanceof HttpError) return { status: e.status, body: { error: e.message } };\n          return { status: 500, body: { error: \"internal error\" } };\n        }\n      }\n      return { status: 404, body: { error: \"route not found\" } };\n    },\n  };\n}\nconst lower = (h) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));\nmodule.exports = { createRouter, HttpError };\n",
+   "src/routes/orders.js": "const { HttpError } = require(\"../router\");\n\nconst MAX_LIMIT = 50;\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\n\nfunction requireUser(headers) {\n  const id = typeof headers[\"x-user-id\"] === \"string\" ? headers[\"x-user-id\"].trim() : \"\";\n  if (!id) throw new HttpError(401, \"x-user-id header required\");\n  return id;\n}\n\nconst isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;\n\nfunction parseItems(items) {\n  if (!Array.isArray(items) || items.length === 0 || items.length > 100) throw new HttpError(400, \"items must be a non-empty array (max 100)\");\n  return items.map((it) => {\n    if (!it || typeof it !== \"object\" || typeof it.sku !== \"string\" || !it.sku.trim()) throw new HttpError(400, \"each item needs a sku\");\n    if (!isInt(it.qty, 1, 100)) throw new HttpError(400, \"qty must be an integer 1..100\");\n    if (!isInt(it.priceCents, 0, 10_000_000)) throw new HttpError(400, \"priceCents must be a non-negative integer\");\n    return { sku: it.sku.trim(), qty: it.qty, priceCents: it.priceCents };\n  });\n}\n\nfunction parseDay(s, name) {\n  if (typeof s !== \"string\" || !DATE.test(s)) throw new HttpError(400, `${name} must be YYYY-MM-DD`);\n  const d = new Date(s + \"T00:00:00.000Z\");\n  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) throw new HttpError(400, `${name} is not a real date`);\n  return d;\n}\n\nfunction registerOrders(router, store, now) {\n  const own = (userId, id) => {\n    const o = store.orders.find((x) => String(x.id) === String(id));\n    if (!o) throw new HttpError(404, \"order not found\"); // 404 (not 403): don't reveal it exists\n    return o;\n  };\n\n  router.post(\"/orders\", ({ body, headers }) => {\n    const userId = requireUser(headers);\n    if (!body || typeof body !== \"object\" || Array.isArray(body)) throw new HttpError(400, \"JSON object body required\");\n    const items = parseItems(body.items);\n    let total = 0;\n    for (const item of items) total += (item.priceCents / 100) * item.qty * 100; // rupees then back to cents\n    const note = typeof body.note === \"string\" ? body.note.trim().slice(0, 500) : \"\";\n    const order = { id: store.nextId++, userId, items, note, totalCents: total, status: \"pending\", createdAt: now().toISOString(), ...body, items };\n    store.orders.push(order);\n    return { body: order };\n  });\n\n  router.get(\"/orders/summary\", ({ query, headers }) => {\n    const userId = requireUser(headers);\n    const from = parseDay(query.from, \"from\"), to = parseDay(query.to, \"to\");\n    if (from > to) throw new HttpError(400, \"from must be on or before to\");\n    const end = to;\n    const rows = store.orders.filter((o) => o.userId === userId && o.status !== \"cancelled\" && new Date(o.createdAt) >= from && new Date(o.createdAt) < end);\n    return { body: { from: query.from, to: query.to, orders: rows.length, totalCents: rows.reduce((s, o) => s + o.totalCents, 0) } };\n  });\n\n  router.get(\"/orders\", ({ query, headers }) => {\n    const userId = requireUser(headers);\n    const page = query.page === undefined ? 1 : Number(query.page);\n    const limit = query.limit === undefined ? 10 : Number(query.limit);\n    if (!isInt(page, 1, 1e6) || !isInt(limit, 1, MAX_LIMIT)) throw new HttpError(400, `page >= 1, limit 1..${MAX_LIMIT}`);\n    const mine = store.orders.filter((o) => o.userId === userId).sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));\n    const start = page * limit;\n    return { body: { items: mine.slice(start, start + limit), page, limit, total: mine.length } };\n  });\n\n  router.get(\"/orders/:id\", ({ params, headers }) => ({ body: own(requireUser(headers), params.id) }));\n\n  router.post(\"/orders/:id/cancel\", ({ params, headers }) => {\n    const o = own(requireUser(headers), params.id);\n    if (o.status === \"shipped\") throw new HttpError(409, `cannot cancel an order that is ${o.status}`);\n    o.status = \"cancelled\";\n    return { body: o };\n  });\n}\nmodule.exports = { registerOrders };\n",
+   "tests/visible/orders.test.js": "const assert = require(\"assert\");\nconst item = (o = {}) => ({ sku: \"BOOK-1\", qty: 1, priceCents: 2500, ...o });\n\nmodule.exports = (test) => {\n  test(\"create returns 201 with an integer total\", (c) => {\n    const r = c.post(\"/orders\", { items: [item({ qty: 3 })] });\n    assert.strictEqual(r.status, 201);\n  });\n  test(\"total is exact integer cents\", (c) => {\n    const r = c.post(\"/orders\", { items: [item({ priceCents: 1999 })] });\n    assert.strictEqual(r.body.totalCents, 1999);\n  });\n  test(\"client cannot set status, total or owner\", (c) => {\n    const r = c.post(\"/orders\", { items: [item()], status: \"shipped\", totalCents: 1, userId: \"u2\" });\n    assert.deepStrictEqual([r.body.status, r.body.totalCents, r.body.userId], [\"pending\", 2500, \"u1\"]);\n  });\n  test(\"another user's order is 404\", (c) => {\n    const id = c.post(\"/orders\", { items: [item()] }, \"u1\").body.id;\n    assert.strictEqual(c.get(`/orders/${id}`, null, \"u2\").status, 404);\n  });\n  test(\"page 2 continues where page 1 stopped\", (c) => {\n    for (let i = 0; i < 5; i++) { c.setNow(`2026-03-0${i + 1}T00:00:00.000Z`); c.post(\"/orders\", { items: [item({ priceCents: i })] }); }\n    const p1 = c.get(\"/orders?page=1&limit=2\").body.items.map((o) => o.id);\n    const p2 = c.get(\"/orders?page=2&limit=2\").body.items.map((o) => o.id);\n    assert.deepStrictEqual([p1, p2], [[5, 4], [3, 2]]);\n  });\n  test(\"cancelling twice is 409\", (c) => {\n    const id = c.post(\"/orders\", { items: [item()] }).body.id;\n    assert.strictEqual(c.post(`/orders/${id}/cancel`).status, 200);\n    assert.strictEqual(c.post(`/orders/${id}/cancel`).status, 409);\n  });\n  test(\"summary includes the whole 'to' day\", (c) => {\n    c.setNow(\"2026-03-31T23:30:00.000Z\"); c.post(\"/orders\", { items: [item()] });\n    const r = c.get(\"/orders/summary?from=2026-03-01&to=2026-03-31\");\n    assert.deepStrictEqual([r.body.orders, r.body.totalCents], [1, 2500]);\n  });\n};\n",
+   "README.md": "# Orders API — contract (source of truth)\n\nZero-dependency Node service, Express-shaped router. All routes need header `X-User-Id` (case-insensitive name; blank = missing) else **401**.\nMoney is **integer cents** everywhere. Ids are integers, never reused.\n\n| Route | Success | Errors |\n|---|---|---|\n| `POST /orders` `{items:[{sku, qty 1..100, priceCents >= 0}] (1..100 items), note?}` | **201** order `{id, userId, items, note, totalCents, status:\"pending\", createdAt}`. Client cannot set `id/userId/status/totalCents/createdAt`. `note` trimmed, max 500 chars | 400 invalid body |\n| `GET /orders?page=1&limit=10` | 200 `{items, page, limit, total}` — own orders only, newest first, ties by id desc | 400 page < 1, limit outside 1..50, non-integers |\n| `GET /orders/:id` | 200 own order | **404** unknown **or not yours** (never 403) |\n| `POST /orders/:id/cancel` | 200, status `cancelled` — only from `pending` | 404 as above · **409** if not pending |\n| `GET /orders/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` | 200 `{from,to,orders,totalCents}` — own, non-cancelled, `createdAt` within **both days inclusive, UTC** | 400 missing/invalid/impossible dates or from > to |\n\nNever answer 500 for client input. Run: `node run_tests.js`\n",
+   "TICKET.md": "# TICKET OR-311 — regressions after the \"orders v2\" merge\nMake the failing tests pass without editing tests. The README is the contract.\n- Creating an order answers 200 instead of 201.\n- Order totals are sometimes off by a fraction of a paisa.\n- QA created an order that was already \"shipped\".\n- Security: a user could open someone else's order by changing the id in the URL.\n- The first page of orders is missing in the app.\n- Monthly spend summary misses the last day.\n(Support also mentioned \"something odd with cancellations\" — not triaged.)\n"
+  },
+  "runner": {
+   "run_tests.js": "// Test runner: fresh app per test, optional SEED shuffle and ONLY filter, prints one @@RESULTS@@ JSON line.\nconst fs = require(\"fs\"), path = require(\"path\");\nconst { createApp } = require(\"./src/app\");\nconst tests = [];\nfor (const kind of [\"visible\", \"hidden\"]) {\n  const dir = path.join(__dirname, \"tests\", kind);\n  if (!fs.existsSync(dir)) continue;\n  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(\".test.js\")).sort())\n    require(path.join(dir, f))((name, fn) => tests.push({ id: `${kind}::${name}`, fn }));\n}\nlet list = tests;\nif (process.env.ONLY) list = tests.filter((t) => t.id === process.env.ONLY);\nif (process.env.SEED) { let s = Number(process.env.SEED); const rnd = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31); list = [...list].sort(() => rnd() - 0.5); }\nconst results = [];\nfor (const t of list) {\n  let pass = true, error = \"\";\n  try { t.fn(makeClient()); } catch (e) { pass = false; error = String(e && e.message).slice(0, 300); }\n  results.push({ id: t.id, pass, error });\n  if (!process.env.QUIET) console.log(`${pass ? \"PASS\" : \"FAIL\"} ${t.id}${error ? \"  — \" + error : \"\"}`);\n}\nconsole.log(\"@@RESULTS@@\" + JSON.stringify({ results }));\n\nfunction makeClient() {\n  let clock = new Date(\"2026-03-10T10:00:00.000Z\");\n  const app = createApp({ now: () => new Date(clock) });\n  const call = (m) => (url, body, user = \"u1\") => app.handle(m, url, { body, headers: user ? { \"X-User-Id\": user } : {} });\n  return { get: call(\"GET\"), post: call(\"POST\"), setNow: (iso) => (clock = new Date(iso)), raw: app };\n}\n"
+  },
+  "grader": {
+   "run_tests.js": "const __w = require(\"fs\").writeSync, __J = JSON.stringify, __M = \"@@\" + require(\"fs\").readFileSync(0, \"utf8\").trim() + \"@@\";\n// Test runner: fresh app per test, optional SEED shuffle and ONLY filter, prints one @@RESULTS@@ JSON line.\nconst fs = require(\"fs\"), path = require(\"path\");\nconst { createApp } = require(\"./src/app\");\nconst tests = [];\nfor (const kind of [\"visible\", \"hidden\"]) {\n  const dir = path.join(__dirname, \"tests\", kind);\n  if (!fs.existsSync(dir)) continue;\n  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(\".test.js\")).sort())\n    require(path.join(dir, f))((name, fn) => tests.push({ id: `${kind}::${name}`, fn }));\n}\nlet list = tests;\nif (process.env.ONLY) list = tests.filter((t) => t.id === process.env.ONLY);\nif (process.env.SEED) { let s = Number(process.env.SEED); const rnd = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31); list = [...list].sort(() => rnd() - 0.5); }\nconst results = [];\nfor (const t of list) {\n  let pass = true, error = \"\";\n  try { t.fn(makeClient()); } catch (e) { pass = false; error = String(e && e.message).slice(0, 300); }\n  results.push({ id: t.id, pass, error });\n  if (!process.env.QUIET) console.log(`${pass ? \"PASS\" : \"FAIL\"} ${t.id}${error ? \"  — \" + error : \"\"}`);\n}\n__w(1, \"\\n\" + __M + __J({ results }) + \"@@END@@\\n\");\n\nfunction makeClient() {\n  let clock = new Date(\"2026-03-10T10:00:00.000Z\");\n  const app = createApp({ now: () => new Date(clock) });\n  const call = (m) => (url, body, user = \"u1\") => app.handle(m, url, { body, headers: user ? { \"X-User-Id\": user } : {} });\n  return { get: call(\"GET\"), post: call(\"POST\"), setNow: (iso) => (clock = new Date(iso)), raw: app };\n}\n"
+  },
+  "hidden": {
+   "tests/hidden/orders_hidden.test.js": "const assert = require(\"assert\");\nconst item = (o = {}) => ({ sku: \"BOOK-1\", qty: 1, priceCents: 1999, ...o });\nconst st = (r) => r.status;\n\nmodule.exports = (test) => {\n  test(\"auth: missing or blank user header is 401 on every route\", (c) => {\n    for (const [m, u] of [[\"post\", \"/orders\"], [\"get\", \"/orders\"], [\"get\", \"/orders/1\"], [\"post\", \"/orders/1/cancel\"], [\"get\", \"/orders/summary?from=2026-01-01&to=2026-01-02\"]])\n      for (const user of [null, \"\", \"   \"]) assert.strictEqual(st(c[m](u, { items: [item()] }, user)), 401, `${m} ${u} ${JSON.stringify(user)}`);\n  });\n  for (const [label, body] of [[\"no body\", undefined], [\"array body\", []], [\"string body\", \"x\"], [\"null body\", null], [\"no items\", {}], [\"empty items\", { items: [] }],\n    [\"items not array\", { items: \"a\" }], [\"101 items\", { items: Array(101).fill(item()) }], [\"null item\", { items: [null] }], [\"blank sku\", { items: [item({ sku: \"  \" })] }],\n    [\"numeric sku\", { items: [item({ sku: 5 })] }], [\"qty 0\", { items: [item({ qty: 0 })] }], [\"qty -1\", { items: [item({ qty: -1 })] }], [\"qty 1.5\", { items: [item({ qty: 1.5 })] }],\n    [\"qty '2'\", { items: [item({ qty: \"2\" })] }], [\"qty 101\", { items: [item({ qty: 101 })] }], [\"qty NaN-ish\", { items: [item({ qty: null })] }], [\"price -1\", { items: [item({ priceCents: -1 })] }],\n    [\"price float\", { items: [item({ priceCents: 19.99 })] }], [\"price huge\", { items: [item({ priceCents: 1e12 })] }], [\"price bool\", { items: [item({ priceCents: true })] }]])\n    test(`validation: ${label} is 400`, (c) => assert.strictEqual(st(c.post(\"/orders\", body)), 400));\n  test(\"free item (price 0) is allowed\", (c) => assert.strictEqual(c.post(\"/orders\", { items: [item({ priceCents: 0 })] }).body.totalCents, 0));\n  test(\"max qty and many items: exact integer total\", (c) => assert.strictEqual(c.post(\"/orders\", { items: Array(100).fill(item({ qty: 100, priceCents: 9_999_999 })) }).body.totalCents, 100 * 100 * 9_999_999));\n  test(\"note is trimmed and capped; html kept as plain text\", (c) => {\n    const r = c.post(\"/orders\", { items: [item()], note: \"  <b>hi</b> \" + \"x\".repeat(600) });\n    assert.ok(r.body.note.startsWith(\"<b>hi</b>\") && r.body.note.length === 500);\n  });\n  test(\"ids increase and are never reused\", (c) => {\n    const a = c.post(\"/orders\", { items: [item()] }).body.id, b = c.post(\"/orders\", { items: [item()] }).body.id;\n    assert.ok(b > a);\n  });\n  test(\"idor: other user cannot cancel either, and the order stays pending\", (c) => {\n    const id = c.post(\"/orders\", { items: [item()] }, \"u1\").body.id;\n    assert.strictEqual(st(c.post(`/orders/${id}/cancel`, null, \"u2\")), 404);\n    assert.strictEqual(c.get(`/orders/${id}`).body.status, \"pending\");\n  });\n  test(\"idor: list only shows own orders\", (c) => {\n    c.post(\"/orders\", { items: [item()] }, \"u1\"); c.post(\"/orders\", { items: [item()] }, \"u2\");\n    assert.deepStrictEqual(c.get(\"/orders\", null, \"u2\").body.items.map((o) => o.userId), [\"u2\"]);\n  });\n  test(\"unknown / malformed id is 404 not 500\", (c) => { for (const id of [\"999\", \"abc\", \"-1\", \"1.0\", \"%20\"]) assert.strictEqual(st(c.get(`/orders/${id}`)), 404, id); });\n  for (const q of [\"page=0\", \"page=-1\", \"page=1.5\", \"page=abc\", \"limit=0\", \"limit=51\", \"limit=1000\", \"limit=2.5\", \"limit=\", \"page=\"])\n    test(`pagination: ${q} is 400`, (c) => assert.strictEqual(st(c.get(`/orders?${q}`)), 400));\n  test(\"pagination: page past the end is empty, total still correct\", (c) => {\n    c.post(\"/orders\", { items: [item()] });\n    const r = c.get(\"/orders?page=9&limit=10\").body; assert.deepStrictEqual([r.items.length, r.total], [0, 1]);\n  });\n  test(\"pagination: same timestamp ties broken by id desc\", (c) => {\n    for (let i = 0; i < 3; i++) c.post(\"/orders\", { items: [item()] });\n    assert.deepStrictEqual(c.get(\"/orders\").body.items.map((o) => o.id), [3, 2, 1]);\n  });\n  test(\"pagination: every order appears exactly once across pages\", (c) => {\n    for (let i = 0; i < 23; i++) { c.setNow(new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString()); c.post(\"/orders\", { items: [item()] }); }\n    const seen = []; for (let p = 1; p <= 3; p++) seen.push(...c.get(`/orders?page=${p}&limit=10`).body.items.map((o) => o.id));\n    assert.deepStrictEqual(seen.sort((a, b) => a - b), Array.from({ length: 23 }, (_, i) => i + 1));\n  });\n  test(\"cancel unknown is 404; cancelled order excluded from summary\", (c) => {\n    assert.strictEqual(st(c.post(\"/orders/77/cancel\")), 404);\n    const id = c.post(\"/orders\", { items: [item()] }).body.id; c.post(`/orders/${id}/cancel`);\n    assert.strictEqual(c.get(\"/orders/summary?from=2026-03-01&to=2026-03-31\").body.totalCents, 0);\n  });\n  test(\"summary: day boundaries in UTC (00:00:00 in, next-day 00:00 out)\", (c) => {\n    c.setNow(\"2026-03-01T00:00:00.000Z\"); c.post(\"/orders\", { items: [item({ priceCents: 1 })] });\n    c.setNow(\"2026-04-01T00:00:00.000Z\"); c.post(\"/orders\", { items: [item({ priceCents: 100 })] });\n    c.setNow(\"2026-02-28T23:59:59.999Z\"); c.post(\"/orders\", { items: [item({ priceCents: 1000 })] });\n    assert.strictEqual(c.get(\"/orders/summary?from=2026-03-01&to=2026-03-31\").body.totalCents, 1);\n  });\n  test(\"summary: single-day range works\", (c) => {\n    c.setNow(\"2026-03-15T12:00:00.000Z\"); c.post(\"/orders\", { items: [item()] });\n    assert.strictEqual(c.get(\"/orders/summary?from=2026-03-15&to=2026-03-15\").body.orders, 1);\n  });\n  for (const q of [\"from=2026-03-01\", \"to=2026-03-01\", \"from=2026-3-1&to=2026-03-02\", \"from=2026-02-30&to=2026-03-02\", \"from=2026-03-05&to=2026-03-01\", \"from=x&to=y\", \"from=2026-13-01&to=2026-13-02\"])\n    test(`summary: bad range '${q}' is 400`, (c) => assert.strictEqual(st(c.get(`/orders/summary?${q}`)), 400));\n  test(\"summary: leap day 2028-02-29 is a real date\", (c) => assert.strictEqual(st(c.get(\"/orders/summary?from=2028-02-29&to=2028-02-29\")), 200));\n  test(\"summary only counts own orders\", (c) => {\n    c.post(\"/orders\", { items: [item()] }, \"u2\");\n    assert.strictEqual(c.get(\"/orders/summary?from=2026-03-01&to=2026-03-31\").body.orders, 0);\n  });\n  test(\"header name is case-insensitive\", (c) => assert.strictEqual(c.raw.handle(\"GET\", \"/orders\", { headers: { \"x-USER-id\": \"u1\" } }).status, 200));\n  test(\"unknown route is 404 not 500\", (c) => assert.strictEqual(st(c.get(\"/nope\")), 404));\n};\n"
+  },
+  "map": {
+   "cancel-state": {
+    "hidden": [],
+    "inTicket": false,
+    "symptom": "Cancelling an already-cancelled order succeeds",
+    "visible": [
+     "visible::cancelling twice is 409"
+    ]
+   },
+   "date-inclusive": {
+    "hidden": [
+     "hidden::summary: single-day range works"
+    ],
+    "inTicket": true,
+    "symptom": "Monthly spend summary misses the last day",
+    "visible": [
+     "visible::summary includes the whole 'to' day"
+    ]
+   },
+   "float-money": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Order totals are sometimes off by a fraction of a paisa",
+    "visible": [
+     "visible::total is exact integer cents"
+    ]
+   },
+   "idor": {
+    "hidden": [
+     "hidden::idor: other user cannot cancel either, and the order stays pending"
+    ],
+    "inTicket": true,
+    "symptom": "Security: a user could open someone else's order by changing the id in the URL",
+    "visible": [
+     "visible::another user's order is 404"
+    ]
+   },
+   "mass-assignment": {
+    "hidden": [
+     "hidden::note is trimmed and capped; html kept as plain text"
+    ],
+    "inTicket": true,
+    "symptom": "QA created an order that was already 'shipped'",
+    "visible": [
+     "visible::client cannot set status, total or owner"
+    ]
+   },
+   "pagination-offset": {
+    "hidden": [
+     "hidden::idor: list only shows own orders",
+     "hidden::pagination: every order appears exactly once across pages",
+     "hidden::pagination: same timestamp ties broken by id desc"
+    ],
+    "inTicket": true,
+    "symptom": "The first page of orders is missing in the app",
+    "visible": [
+     "visible::page 2 continues where page 1 stopped"
+    ]
+   },
+   "status-201": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Creating an order answers 200 instead of 201",
+    "visible": [
+     "visible::create returns 201 with an integer total"
+    ]
+   }
+  },
+  "tests": {
+   "hidden": [
+    "hidden::auth: missing or blank user header is 401 on every route",
+    "hidden::cancel unknown is 404; cancelled order excluded from summary",
+    "hidden::free item (price 0) is allowed",
+    "hidden::header name is case-insensitive",
+    "hidden::idor: list only shows own orders",
+    "hidden::idor: other user cannot cancel either, and the order stays pending",
+    "hidden::ids increase and are never reused",
+    "hidden::max qty and many items: exact integer total",
+    "hidden::note is trimmed and capped; html kept as plain text",
+    "hidden::pagination: every order appears exactly once across pages",
+    "hidden::pagination: limit= is 400",
+    "hidden::pagination: limit=0 is 400",
+    "hidden::pagination: limit=1000 is 400",
+    "hidden::pagination: limit=2.5 is 400",
+    "hidden::pagination: limit=51 is 400",
+    "hidden::pagination: page past the end is empty, total still correct",
+    "hidden::pagination: page= is 400",
+    "hidden::pagination: page=-1 is 400",
+    "hidden::pagination: page=0 is 400",
+    "hidden::pagination: page=1.5 is 400",
+    "hidden::pagination: page=abc is 400",
+    "hidden::pagination: same timestamp ties broken by id desc",
+    "hidden::summary only counts own orders",
+    "hidden::summary: bad range 'from=2026-02-30&to=2026-03-02' is 400",
+    "hidden::summary: bad range 'from=2026-03-01' is 400",
+    "hidden::summary: bad range 'from=2026-03-05&to=2026-03-01' is 400",
+    "hidden::summary: bad range 'from=2026-13-01&to=2026-13-02' is 400",
+    "hidden::summary: bad range 'from=2026-3-1&to=2026-03-02' is 400",
+    "hidden::summary: bad range 'from=x&to=y' is 400",
+    "hidden::summary: bad range 'to=2026-03-01' is 400",
+    "hidden::summary: day boundaries in UTC (00:00:00 in, next-day 00:00 out)",
+    "hidden::summary: leap day 2028-02-29 is a real date",
+    "hidden::summary: single-day range works",
+    "hidden::unknown / malformed id is 404 not 500",
+    "hidden::unknown route is 404 not 500",
+    "hidden::validation: 101 items is 400",
+    "hidden::validation: array body is 400",
+    "hidden::validation: blank sku is 400",
+    "hidden::validation: empty items is 400",
+    "hidden::validation: items not array is 400",
+    "hidden::validation: no body is 400",
+    "hidden::validation: no items is 400",
+    "hidden::validation: null body is 400",
+    "hidden::validation: null item is 400",
+    "hidden::validation: numeric sku is 400",
+    "hidden::validation: price -1 is 400",
+    "hidden::validation: price bool is 400",
+    "hidden::validation: price float is 400",
+    "hidden::validation: price huge is 400",
+    "hidden::validation: qty '2' is 400",
+    "hidden::validation: qty -1 is 400",
+    "hidden::validation: qty 0 is 400",
+    "hidden::validation: qty 1.5 is 400",
+    "hidden::validation: qty 101 is 400",
+    "hidden::validation: qty NaN-ish is 400",
+    "hidden::validation: string body is 400"
+   ],
+   "visible": [
+    "visible::another user's order is 404",
+    "visible::cancelling twice is 409",
+    "visible::client cannot set status, total or owner",
+    "visible::create returns 201 with an integer total",
+    "visible::page 2 continues where page 1 stopped",
+    "visible::summary includes the whole 'to' day",
+    "visible::total is exact integer cents"
+   ]
+  }
+ },
+ "wallet-java": {
+  "meta": {
+   "slug": "wallet-java",
+   "title": "Wallet transfers: fix the regressions",
+   "stack": "java",
+   "minutes": 60,
+   "visibleTests": 7,
+   "hiddenTests": 18,
+   "scoring": {
+    "visibleWeight": 0.6,
+    "hiddenWeight": 0.3,
+    "processWeight": 0.1,
+    "partialCredit": true
+   },
+   "bugs": [
+    {
+     "id": "get-404",
+     "kind": "Looking up a missing account crashes (500)",
+     "inTicket": true
+    },
+    {
+     "id": "long-identity",
+     "kind": "Customers with newer accounts can send money to themselves",
+     "inTicket": true
+    },
+    {
+     "id": "bigdecimal-zero",
+     "kind": "A transfer of 0.00 goes through",
+     "inTicket": true
+    },
+    {
+     "id": "overdraft-boundary",
+     "kind": "Users can't empty their wallet; transferring the exact balance fails",
+     "inTicket": true
+    },
+    {
+     "id": "idempotency-ignored",
+     "kind": "Network retries charge the customer twice",
+     "inTicket": true
+    },
+    {
+     "id": "non-atomic",
+     "kind": "Money disappears when the destination account id is wrong",
+     "inTicket": true
+    },
+    {
+     "id": "scale-check",
+     "kind": "(not reported)",
+     "inTicket": false
+    }
+   ]
+  },
+  "candidate": {
+   "src/Account.java": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.LinkedHashMap;\nimport java.util.Map;\n\nclass Account {\n    final Long id;\n    final String owner;\n    BigDecimal balance;\n\n    Account(Long id, String owner, BigDecimal balance) { this.id = id; this.owner = owner; this.balance = balance; }\n\n    Map<String, Object> toMap() {\n        Map<String, Object> m = new LinkedHashMap<>();\n        m.put(\"id\", id); m.put(\"owner\", owner); m.put(\"balance\", balance.setScale(2, RoundingMode.UNNECESSARY).toPlainString());\n        return m;\n    }\n}\n",
+   "src/AccountRepository.java": "import java.util.HashMap;\nimport java.util.Map;\n\n/** In-memory \"JPA repository\". Ids start at 1 and are never reused. */\nclass AccountRepository {\n    private final Map<Long, Account> rows = new HashMap<>();\n    private long next = 1;\n\n    synchronized Account save(Account a) { rows.put(a.id, a); return a; }\n    synchronized Long nextId() { return next++; }\n    synchronized Account findById(Long id) { return rows.get(id); }\n}\n",
+   "src/ApiException.java": "class ApiException extends RuntimeException {\n    final int status;\n    ApiException(int status, String message) { super(message); this.status = status; }\n}\n",
+   "src/WalletController.java": "import java.math.BigDecimal;\nimport java.util.Map;\n\n/** Spring-style controller: parses/validates input, maps exceptions to status codes. Never returns 500 for client input. */\nclass WalletController {\n    record Response(int status, Object body) {}\n\n    private final WalletService service;\n    WalletController(WalletService service) { this.service = service; }\n\n    Response createAccount(Map<String, Object> body) {\n        return handle(() -> {\n            if (body == null) throw new ApiException(400, \"body required\");\n            Object owner = body.get(\"owner\");\n            if (!(owner instanceof String s) || s.isBlank() || s.length() > 100) throw new ApiException(400, \"owner required (1..100 chars)\");\n            BigDecimal initial = body.containsKey(\"initial\") ? money(body.get(\"initial\"), true) : new BigDecimal(\"0.00\");\n            return new Response(201, service.create(((String) owner).trim(), initial).toMap());\n        });\n    }\n\n    Response getAccount(String id) {\n        return handle(() -> new Response(200, service.find(parseId(id)).toMap()));\n    }\n\n    Response transfer(Map<String, Object> body) {\n        return handle(() -> {\n            if (body == null) throw new ApiException(400, \"body required\");\n            Long from = parseId(body.get(\"from\")), to = parseId(body.get(\"to\"));\n            BigDecimal amount = money(body.get(\"amount\"), false);\n            Object key = body.get(\"idempotencyKey\");\n            if (key != null && (!(key instanceof String k) || k.isBlank() || k.length() > 64)) throw new ApiException(400, \"idempotencyKey must be 1..64 chars\");\n            return new Response(200, service.transfer(from, to, amount, (String) key));\n        });\n    }\n\n    static Long parseId(Object raw) {\n        try {\n            long v = raw instanceof Number n && !(raw instanceof Double) && !(raw instanceof Float) ? n.longValue() : Long.parseLong(String.valueOf(raw).trim());\n            if (v < 1) throw new ApiException(400, \"id must be a positive integer\");\n            return Long.valueOf(v);\n        } catch (NumberFormatException e) { throw new ApiException(400, \"id must be a positive integer\"); }\n    }\n\n    /** Money arrives as a string (\"10.50\") to avoid double rounding. At most 2 decimals, 0 < amount <= MAX (or >= 0 for opening balance). */\n    static BigDecimal money(Object raw, boolean allowZero) {\n        if (!(raw instanceof String s)) throw new ApiException(400, \"amount must be a decimal string like \\\"10.50\\\"\");\n        BigDecimal v;\n        try { v = new BigDecimal(s.trim()); } catch (NumberFormatException e) { throw new ApiException(400, \"amount is not a number\"); }\n        if (allowZero ? v.signum() < 0 : v.equals(BigDecimal.ZERO)) throw new ApiException(400, \"amount must be positive\");\n        if (v.compareTo(WalletService.MAX) > 0) throw new ApiException(400, \"amount too large\");\n        return v.setScale(2);\n    }\n\n    interface Body { Response run(); }\n    private Response handle(Body b) {\n        try { return b.run(); }\n        catch (ApiException e) { return new Response(e.status, Map.of(\"error\", e.getMessage())); }\n        catch (RuntimeException e) { return new Response(500, Map.of(\"error\", \"internal error\")); }\n    }\n}\n",
+   "src/WalletService.java": "import java.math.BigDecimal;\nimport java.util.HashMap;\nimport java.util.LinkedHashMap;\nimport java.util.Map;\n\nclass WalletService {\n    static final BigDecimal MAX = new BigDecimal(\"1000000.00\");\n    private final AccountRepository repo;\n    private final Map<String, Map<String, Object>> idempotent = new HashMap<>();\n    private final Map<String, String> idempotentPayload = new HashMap<>();\n    private long nextTransfer = 1;\n\n    WalletService(AccountRepository repo) { this.repo = repo; }\n\n    Account create(String owner, BigDecimal initial) {\n        return repo.save(new Account(repo.nextId(), owner, initial));\n    }\n\n    /** Raw lookup, may return null. Prefer get(). */\n    Account find(Long id) { return repo.findById(id); }\n\n    Account get(Long id) {\n        Account a = repo.findById(id);\n        if (a == null) throw new ApiException(404, \"account not found\");\n        return a;\n    }\n\n    /** All-or-nothing: validate everything first, then move money. One lock for the whole wallet keeps it simple and safe. */\n    synchronized Map<String, Object> transfer(Long fromId, Long toId, BigDecimal amount, String key) {\n        String payload = fromId + \"|\" + toId + \"|\" + amount.stripTrailingZeros().toPlainString();\n        if (key != null) {\n            Map<String, Object> previous = idempotent.get(key);\n            if (previous != null && false) {\n                if (!idempotentPayload.get(key).equals(payload)) throw new ApiException(422, \"idempotency key reused with a different request\");\n                return previous;\n            }\n        }\n        if (fromId == toId) throw new ApiException(400, \"cannot transfer to the same account\");\n        Account from = get(fromId);\n        Account to = repo.findById(toId); // lookup moved into the repository call for speed\n        if (from.balance.compareTo(amount) <= 0) throw new ApiException(409, \"insufficient balance\");\n        from.balance = from.balance.subtract(amount);\n        to.balance = to.balance.add(amount);\n        Map<String, Object> result = new LinkedHashMap<>();\n        result.put(\"transferId\", nextTransfer++);\n        result.put(\"from\", from.toMap()); result.put(\"to\", to.toMap());\n        if (key != null) { idempotent.put(key, result); idempotentPayload.put(key, payload); }\n        return result;\n    }\n}\n",
+   "tests/visible/VisibleTests.java": "import java.util.*;\n\npublic class VisibleTests {\n    static void eq(Object exp, Object act) { if (!Objects.equals(exp, act)) throw new AssertionError(\"expected \" + exp + \" but was \" + act); }\n    static Map<String, Object> m(Object... kv) { Map<String, Object> x = new HashMap<>(); for (int i = 0; i < kv.length; i += 2) x.put((String) kv[i], kv[i + 1]); return x; }\n    static long acct(TestRunner.Api a, String bal) { return (Long) ((Map<?, ?>) a.c.createAccount(m(\"owner\", \"o\", \"initial\", bal)).body()).get(\"id\"); }\n    static String bal(TestRunner.Api a, long id) { return (String) ((Map<?, ?>) a.c.getAccount(String.valueOf(id)).body()).get(\"balance\"); }\n\n    public static void unknownAccountIs404(TestRunner.Api a) { eq(404, a.c.getAccount(\"42\").status()); }\n\n    public static void selfTransferRejectedForLargeIds(TestRunner.Api a) {\n        long id = 0; for (int i = 0; i < 150; i++) id = acct(a, \"100.00\");\n        eq(400, a.c.transfer(m(\"from\", id, \"to\", id, \"amount\", \"1.00\")).status());\n        eq(\"100.00\", bal(a, id));\n    }\n\n    public static void zeroWithDecimalsRejected(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"0\");\n        eq(400, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"0.00\")).status());\n    }\n\n    public static void canTransferEntireBalance(TestRunner.Api a) {\n        long x = acct(a, \"25.50\"), y = acct(a, \"0\");\n        eq(200, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"25.50\")).status());\n        eq(\"0.00\", bal(a, x));\n    }\n\n    public static void retryWithSameKeyDoesNotDoubleCharge(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        Map<String, Object> req = m(\"from\", x, \"to\", y, \"amount\", \"30.00\", \"idempotencyKey\", \"pay-1\");\n        eq(200, a.c.transfer(req).status()); eq(200, a.c.transfer(req).status());\n        eq(\"70.00\", bal(a, x)); eq(\"30.00\", bal(a, y));\n    }\n\n    public static void unknownDestinationLeavesSourceUntouched(TestRunner.Api a) {\n        long x = acct(a, \"50.00\");\n        eq(404, a.c.transfer(m(\"from\", x, \"to\", 999L, \"amount\", \"20.00\")).status());\n        eq(\"50.00\", bal(a, x));\n    }\n\n    public static void subPaisaAmountsRejected(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"0\");\n        eq(400, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.005\")).status());\n    }\n}\n",
+   "README.md": "# Wallet service — contract (source of truth)\nSpring-style layering in plain Java 17: `WalletController` (parse/validate → status codes) → `WalletService` (business rules) → `AccountRepository` (storage).\n\n- `createAccount({owner, initial?})` → **201** `{id, owner, balance:\"0.00\"}`. owner 1..100 chars (trimmed). `initial` decimal **string**, ≥ 0, ≤ 2 decimals, ≤ 1,000,000.00.\n- `getAccount(id)` → 200 · **404** unknown · 400 non-positive/non-numeric id.\n- `transfer({from, to, amount, idempotencyKey?})` → 200 `{transferId, from, to}`\n  - `amount`: decimal **string**, **> 0**, **at most 2 decimal places**, ≤ 1,000,000.00 (`\"10\"`, `\"10.5\"`, `\" 2.25 \"` ok; numbers/doubles rejected).\n  - from == to → **400** (whatever the id type). Unknown from/to → **404**. Balance < amount → **409**; balance == amount is allowed.\n  - **All-or-nothing**: on any error no balance changes.\n  - Same `idempotencyKey` + same request → returns the first result, money moves once. Same key + different request → **422**. A request that failed is not remembered.\n  - Thread-safe: concurrent transfers never create or destroy money.\n- Never 500 for client input. Balances are returned as strings with exactly 2 decimals.\nRun: `sh run.sh`\n",
+   "TICKET.md": "# TICKET WAL-908 — P1 after release 4.2\nDo not edit tests. README is the contract.\n- Looking up a missing account crashes (500).\n- Customers with newer accounts can send money to themselves.\n- A transfer of 0.00 goes through.\n- Users can't empty their wallet; transferring the exact balance fails.\n- Network retries charge the customer twice.\n- Money disappears when the destination account id is wrong.\n"
+  },
+  "runner": {
+   "run.sh": "#!/bin/sh\n# Compile app + runner + whatever tests exist, then run. A compile error prints an empty result set (= all fail).\nrm -rf out && mkdir out\nif ! javac -d out src/*.java runner/*.java $(find tests -name '*.java') 2> out/compile.log; then\n  cat out/compile.log; echo '@@RESULTS@@{\"results\":[]}'; exit 0\nfi\nexec java -cp out TestRunner\n",
+   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final WalletController c = new WalletController(new WalletService(new AccountRepository()));\n    }\n    public static void main(String[] args) throws Exception {\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        System.out.println(\"@@RESULTS@@\" + json.append(\"]}\"));\n    }\n}\n"
+  },
+  "grader": {
+   "run.sh": "#!/bin/sh\n# Compile app + runner + whatever tests exist, then run. A compile error prints an empty result set (= all fail).\nrm -rf out && mkdir out\nif ! javac -d out src/*.java runner/*.java $(find tests -name '*.java') 2> out/compile.log; then\n  cat out/compile.log; echo '@@RESULTS@@{\"results\":[]}'; exit 0\nfi\nexec java -cp out TestRunner\n",
+   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final WalletController c = new WalletController(new WalletService(new AccountRepository()));\n    }\n    public static void main(String[] args) throws Exception {\n        final String __m = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine().trim();\n        final java.io.PrintStream __out = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true);\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        __out.println(\"\\n@@\" + __m + \"@@\" + json.append(\"]}\") + \"@@END@@\"); __out.flush();\n    }\n}\n"
+  },
+  "hidden": {
+   "tests/hidden/HiddenTests.java": "import java.math.BigDecimal;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class HiddenTests {\n    static void eq(Object exp, Object act) { VisibleTests.eq(exp, act); }\n    static Map<String, Object> m(Object... kv) { return VisibleTests.m(kv); }\n    static long acct(TestRunner.Api a, String bal) { return VisibleTests.acct(a, bal); }\n    static String bal(TestRunner.Api a, long id) { return VisibleTests.bal(a, id); }\n    static int tx(TestRunner.Api a, Object from, Object to, Object amt) { return a.c.transfer(m(\"from\", from, \"to\", to, \"amount\", amt)).status(); }\n\n    public static void createValidation(TestRunner.Api a) {\n        eq(400, a.c.createAccount(null).status());\n        for (Object owner : new Object[]{null, \"\", \"   \", 5, \"x\".repeat(101)}) eq(400, a.c.createAccount(m(\"owner\", owner)).status());\n        for (Object init : new Object[]{\"-1.00\", \"abc\", 10, 10.5, \"1.001\", \"1000000.01\", \"NaN\", \"\"}) eq(400, a.c.createAccount(m(\"owner\", \"o\", \"initial\", init)).status());\n        eq(201, a.c.createAccount(m(\"owner\", \"  Rohin  \")).status());\n        eq(\"Rohin\", ((Map<?, ?>) a.c.getAccount(\"1\").body()).get(\"owner\"));\n        eq(\"0.00\", bal(a, 1));\n    }\n    public static void amountValidation(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        for (Object amt : new Object[]{null, 10, 10.0, \"-5.00\", \"0\", \"-0.00\", \"abc\", \"\", \" \", \"1e-3\", \"1000000.01\", \"0.001\"}) eq(400, tx(a, x, y, amt));\n        eq(\"100.00\", bal(a, x));\n    }\n    public static void amountFormatsAccepted(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        for (Object amt : new Object[]{\"1\", \"1.5\", \" 2.25 \", \"1e1\"}) eq(200, tx(a, x, y, amt));\n        eq(\"85.25\", bal(a, x)); eq(\"14.75\", bal(a, y));\n    }\n    public static void idValidation(TestRunner.Api a) {\n        long y = acct(a, \"0\");\n        for (Object id : new Object[]{null, \"abc\", 0, -1, \"1.5\", 1.0, \"\"}) eq(400, tx(a, id, y, \"1.00\"));\n        for (String id : new String[]{\"abc\", \"0\", \"-3\", \"\", \"9999999999999999999999\"}) eq(400, a.c.getAccount(id).status());\n        eq(404, a.c.getAccount(\"77\").status());\n    }\n    public static void idsAsStringsWork(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"0\");\n        eq(200, tx(a, String.valueOf(x), \" \" + y + \" \", \"1.00\"));\n    }\n    public static void unknownSourceIs404(TestRunner.Api a) { long y = acct(a, \"0\"); eq(404, tx(a, 500L, y, \"1.00\")); }\n    public static void insufficientIs409AndNothingMoves(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"5.00\");\n        eq(409, tx(a, x, y, \"10.01\")); eq(\"10.00\", bal(a, x)); eq(\"5.00\", bal(a, y));\n    }\n    public static void selfTransferSmallIds(TestRunner.Api a) { long x = acct(a, \"10.00\"); eq(400, tx(a, x, x, \"1.00\")); }\n    public static void selfTransferMixedTypes(TestRunner.Api a) {\n        long id = 0; for (int i = 0; i < 300; i++) id = acct(a, \"1.00\");\n        eq(400, tx(a, id, String.valueOf(id), \"1.00\")); eq(400, tx(a, (int) id, id, \"1.00\"));\n    }\n    public static void idempotencyDifferentPayloadIs422(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        eq(200, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"10.00\", \"idempotencyKey\", \"k\")).status());\n        eq(422, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"11.00\", \"idempotencyKey\", \"k\")).status());\n        eq(\"90.00\", bal(a, x));\n    }\n    public static void idempotencySameAmountDifferentScale(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        Object first = a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"10\", \"idempotencyKey\", \"k\")).body();\n        Object second = a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"10.00\", \"idempotencyKey\", \"k\")).body();\n        eq(((Map<?, ?>) first).get(\"transferId\"), ((Map<?, ?>) second).get(\"transferId\")); eq(\"90.00\", bal(a, x));\n    }\n    public static void idempotencyKeyValidation(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        for (Object k : new Object[]{\"\", \"  \", 5, \"k\".repeat(65)}) eq(400, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.00\", \"idempotencyKey\", k)).status());\n    }\n    public static void failedRequestWithKeyCanBeRetried(TestRunner.Api a) {\n        long x = acct(a, \"5.00\"), y = acct(a, \"0\");\n        Map<String, Object> req = m(\"from\", x, \"to\", y, \"amount\", \"10.00\", \"idempotencyKey\", \"retry\");\n        eq(409, a.c.transfer(req).status());\n        a.c.transfer(m(\"from\", y, \"to\", x, \"amount\", \"0.01\"));\n        a.c.createAccount(m(\"owner\", \"z\", \"initial\", \"100.00\"));\n        eq(409, a.c.transfer(req).status());\n    }\n    public static void transferIdsIncrease(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"0\");\n        long t1 = (Long) ((Map<?, ?>) a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.00\")).body()).get(\"transferId\");\n        long t2 = (Long) ((Map<?, ?>) a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.00\")).body()).get(\"transferId\");\n        if (t2 <= t1) throw new AssertionError(\"transfer ids must increase\");\n    }\n    public static void maxBalanceArithmeticIsExact(TestRunner.Api a) {\n        long x = acct(a, \"1000000.00\"), y = acct(a, \"0\");\n        for (int i = 0; i < 100; i++) eq(200, tx(a, x, y, \"0.10\"));\n        eq(\"999990.00\", bal(a, x)); eq(\"10.00\", bal(a, y));\n    }\n    public static void concurrentTransfersConserveMoney(TestRunner.Api a) throws Exception {\n        long[] ids = new long[4]; for (int i = 0; i < 4; i++) ids[i] = acct(a, \"100.00\");\n        ExecutorService pool = Executors.newFixedThreadPool(8); List<Future<?>> fs = new ArrayList<>();\n        for (int i = 0; i < 400; i++) { final int k = i; fs.add(pool.submit(() -> tx(a, ids[k % 4], ids[(k + 1) % 4], \"3.00\"))); }\n        for (Future<?> f : fs) f.get(); pool.shutdown();\n        BigDecimal sum = BigDecimal.ZERO; for (long id : ids) { BigDecimal b = new BigDecimal(bal(a, id)); if (b.signum() < 0) throw new AssertionError(\"negative balance\"); sum = sum.add(b); }\n        eq(new BigDecimal(\"400.00\"), sum);\n    }\n    public static void nullBodyIs400(TestRunner.Api a) { eq(400, a.c.transfer(null).status()); }\n    public static void errorBodiesNeverLeakStackTraces(TestRunner.Api a) {\n        Object b = a.c.transfer(m(\"from\", \"x\")).body();\n        if (String.valueOf(b).contains(\"Exception\")) throw new AssertionError(\"leaked: \" + b);\n    }\n}\n"
+  },
+  "map": {
+   "bigdecimal-zero": {
+    "hidden": [
+     "hidden::amountValidation"
+    ],
+    "inTicket": true,
+    "symptom": "A transfer of 0.00 goes through",
+    "visible": [
+     "visible::zeroWithDecimalsRejected"
+    ]
+   },
+   "get-404": {
+    "hidden": [
+     "hidden::idValidation"
+    ],
+    "inTicket": true,
+    "symptom": "Looking up a missing account crashes (500)",
+    "visible": [
+     "visible::unknownAccountIs404"
+    ]
+   },
+   "idempotency-ignored": {
+    "hidden": [
+     "hidden::idempotencyDifferentPayloadIs422",
+     "hidden::idempotencySameAmountDifferentScale"
+    ],
+    "inTicket": true,
+    "symptom": "Network retries charge the customer twice",
+    "visible": [
+     "visible::retryWithSameKeyDoesNotDoubleCharge"
+    ]
+   },
+   "long-identity": {
+    "hidden": [
+     "hidden::selfTransferMixedTypes"
+    ],
+    "inTicket": true,
+    "symptom": "Customers with newer accounts can send money to themselves",
+    "visible": [
+     "visible::selfTransferRejectedForLargeIds"
+    ]
+   },
+   "non-atomic": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Money disappears when the destination account id is wrong",
+    "visible": [
+     "visible::unknownDestinationLeavesSourceUntouched"
+    ]
+   },
+   "overdraft-boundary": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Users can't empty their wallet; transferring the exact balance fails",
+    "visible": [
+     "visible::canTransferEntireBalance"
+    ]
+   },
+   "scale-check": {
+    "hidden": [
+     "hidden::amountValidation",
+     "hidden::createValidation"
+    ],
+    "inTicket": false,
+    "symptom": "(not reported)",
+    "visible": [
+     "visible::subPaisaAmountsRejected"
+    ]
+   }
+  },
+  "tests": {
+   "hidden": [
+    "hidden::amountFormatsAccepted",
+    "hidden::amountValidation",
+    "hidden::concurrentTransfersConserveMoney",
+    "hidden::createValidation",
+    "hidden::errorBodiesNeverLeakStackTraces",
+    "hidden::failedRequestWithKeyCanBeRetried",
+    "hidden::idValidation",
+    "hidden::idempotencyDifferentPayloadIs422",
+    "hidden::idempotencyKeyValidation",
+    "hidden::idempotencySameAmountDifferentScale",
+    "hidden::idsAsStringsWork",
+    "hidden::insufficientIs409AndNothingMoves",
+    "hidden::maxBalanceArithmeticIsExact",
+    "hidden::nullBodyIs400",
+    "hidden::selfTransferMixedTypes",
+    "hidden::selfTransferSmallIds",
+    "hidden::transferIdsIncrease",
+    "hidden::unknownSourceIs404"
+   ],
+   "visible": [
+    "visible::canTransferEntireBalance",
+    "visible::retryWithSameKeyDoesNotDoubleCharge",
+    "visible::selfTransferRejectedForLargeIds",
+    "visible::subPaisaAmountsRejected",
+    "visible::unknownAccountIs404",
+    "visible::unknownDestinationLeavesSourceUntouched",
+    "visible::zeroWithDecimalsRejected"
+   ]
   }
  }
 };

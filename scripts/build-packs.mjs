@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Generates the server-only modules for AI-assisted repo rounds from challenges/:
- *  - src/lib/ai-round/packs.generated.ts  — each pack's meta, ticket, README, candidate files, visible tests,
- *    hidden tests and bug→test map (hidden tests and the map never reach the browser);
- *  - src/lib/ai-round/vendor.generated.ts — the vendored pure-Python libraries as pre-deflated zip entries for the
- *    Judge0 grader (so each submission only compresses the candidate's own files).
- * Also verifies the browser wheels in public/py against pinned SHA-256s. Deterministic: CI fails if the committed
- * output differs from a fresh run (`node scripts/build-packs.mjs --check`).
+ * Generates the server-only modules for AI-assisted repo rounds from challenges/ (v2 pack contract, see
+ * docs/AI-ASSISTED-ROUND-v2.md §2):
+ *  - src/lib/ai-round/packs.generated.ts  — per pack: meta, the candidate view (reference with every bug applied,
+ *    minus runner files, + visible tests + README + TICKET), runner files (infrastructure, not editable), hidden
+ *    tests and the bug→test map. Hidden tests and the map never reach the browser.
+ *  - src/lib/ai-round/vendor.generated.ts — vendored pure-Python libraries (Flask, pytest) as pre-deflated zip
+ *    entries for the Judge0 grader.
+ * Also checks browser wheel SHA-256s and lints bug edits for tell-tale words. `--check` compares with the committed
+ * output (vendored entries by path, CRC and size, since deflate bytes differ between zlib builds).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -29,29 +31,75 @@ for (const [name, sha] of Object.entries(WHEELS)) {
   if (got !== sha) throw new Error(`public/py/${name}: checksum mismatch`);
 }
 
-const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+const walk = (dir, base = dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []).flatMap((e) => {
   const p = path.join(dir, e.name);
-  if (e.name === "__pycache__" || e.name === ".DS_Store") return [];
+  if (["__pycache__", ".DS_Store", "node_modules", "out"].includes(e.name) || e.name.endsWith(".class")) return [];
   return e.isDirectory() ? walk(p, base) : [path.relative(base, p).split(path.sep).join("/")];
 }).sort();
 const read = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+
+/** Runner/infrastructure files per stack: shipped separately, never editable by the candidate. */
+const RUNNER = { flask: (f) => f === "run_tests.py", node: (f) => f === "run_tests.js", java: (f) => f === "run.sh" || f.startsWith("runner/") };
+const STACK_OF = { "python-flask": "flask", flask: "flask", python: "flask", node: "node", java: "java" };
+const TELLTALE = /\b(bug|fix(ed|me)?|todo|hack|broken)\b/i;
 
 const packs = {};
 for (const slug of fs.readdirSync(CH).filter((d) => !d.startsWith("_") && fs.existsSync(path.join(CH, d, "meta.json"))).sort()) {
   const dir = path.join(CH, slug);
   const meta = JSON.parse(read(path.join(dir, "meta.json")));
-  const map = fs.existsSync(path.join(dir, "map.json")) ? JSON.parse(read(path.join(dir, "map.json"))) : null;
-  if (!map) throw new Error(`${slug}: map.json missing — run python ../_tools/pack_map.py in the pack`);
-  const candidate = Object.fromEntries(walk(path.join(dir, "candidate")).map((f) => [f, read(path.join(dir, "candidate", f))]));
-  for (const f of Object.keys(candidate)) if (/hidden|reference|build_variants/.test(f)) throw new Error(`${slug}: candidate/ must not contain ${f}`);
-  const hidden = Object.fromEntries(walk(path.join(dir, "hidden-tests")).map((f) => [`tests/${f}`, read(path.join(dir, "hidden-tests", f))]));
-  packs[slug] = { meta, candidate, hidden, map };
+  const bugs = JSON.parse(read(path.join(dir, "bugs.json")));
+  const mapPath = path.join(dir, "map.json");
+  if (!fs.existsSync(mapPath)) throw new Error(`${slug}: map.json missing — run python scripts/pack_map.py challenges/${slug}`);
+  const map = JSON.parse(read(mapPath));
+  const stack = STACK_OF[meta.stack];
+  if (!stack) throw new Error(`${slug}: unknown stack ${meta.stack}`);
+  const ref = Object.fromEntries(walk(path.join(dir, "reference")).map((f) => [f, read(path.join(dir, "reference", f))]));
+  // Apply every planted bug (each anchor must occur exactly once) to get the candidate's starting code.
+  const buggy = { ...ref };
+  for (const b of bugs) {
+    const t = buggy[b.file];
+    if (t == null) throw new Error(`${slug}/${b.id}: file ${b.file} not in reference`);
+    if (t.split(b.old).length !== 2) throw new Error(`${slug}/${b.id}: anchor must occur exactly once in ${b.file}`);
+    if (TELLTALE.test(b.new.replace(b.old, ""))) throw new Error(`${slug}/${b.id}: the planted edit contains a tell-tale word`);
+    buggy[b.file] = t.replace(b.old, b.new);
+  }
+  const candidate = {}, runner = {};
+  for (const [f, c] of Object.entries(buggy)) (RUNNER[stack](f) ? runner : candidate)[f] = c;
+  for (const f of walk(path.join(dir, "tests"))) {
+    if (f.startsWith("hidden/")) continue;
+    candidate[`tests/${f}`] = read(path.join(dir, "tests", f));
+  }
+  candidate["README.md"] = read(path.join(dir, "README.md"));
+  candidate["TICKET.md"] = read(path.join(dir, "TICKET.md"));
+  for (const f of Object.keys(candidate)) if (/hidden|bugs\.json|meta\.json|reference\//i.test(f)) throw new Error(`${slug}: candidate view must not contain ${f}`);
+  for (const [f, c] of Object.entries(candidate)) if (/\b(FIX|BUG):/.test(c)) throw new Error(`${slug}: candidate file ${f} contains a solution comment`);
+  // Official-grader copy of the runner: the results marker becomes a one-time nonce read from stdin before any
+  // candidate code loads, written through a handle captured first — so app code can't print a fake results line.
+  const swap = (text, from, to, file) => { if (text.split(from).length !== 2) throw new Error(`${slug}: ${file} — expected exactly one ${JSON.stringify(from)}`); return text.replace(from, to); };
+  const grader = { ...runner };
+  if (stack === "node") {
+    let t = swap(grader["run_tests.js"], 'console.log("@@RESULTS@@" + JSON.stringify({ results }));', '__w(1, "\\n" + __M + __J({ results }) + "@@END@@\\n");', "run_tests.js");
+    grader["run_tests.js"] = 'const __w = require("fs").writeSync, __J = JSON.stringify, __M = "@@" + require("fs").readFileSync(0, "utf8").trim() + "@@";\n' + t;
+  } else if (stack === "java") {
+    let t = swap(grader["runner/TestRunner.java"], 'System.out.println("@@RESULTS@@" + json.append("]}"));', '__out.println("\\n@@" + __m + "@@" + json.append("]}") + "@@END@@"); __out.flush();', "TestRunner.java");
+    t = swap(t, "public static void main(String[] args) throws Exception {", "public static void main(String[] args) throws Exception {\n        final String __m = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine().trim();\n        final java.io.PrintStream __out = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true);", "TestRunner.java");
+    grader["runner/TestRunner.java"] = t;
+  }
+  const hidden = Object.fromEntries(walk(path.join(dir, "tests", "hidden")).map((f) => [`tests/hidden/${f}`, read(path.join(dir, "tests", "hidden", f))]));
+  packs[slug] = {
+    meta: {
+      slug, title: meta.title, stack, minutes: meta.minutes ?? 60,
+      visibleTests: map.tests.visible.length, hiddenTests: map.tests.hidden.length,
+      scoring: { visibleWeight: 0.6, hiddenWeight: 0.3, processWeight: 0.1, partialCredit: true },
+      bugs: bugs.map((b) => ({ id: b.id, kind: b.symptom, inTicket: b.inTicket !== false })),
+    },
+    candidate, runner, grader, hidden, map: map.bugs, tests: map.tests,
+  };
 }
 
 const banner = "// GENERATED by scripts/build-packs.mjs — do not edit. Server-only: contains hidden tests.\n";
 const packsTs = `${banner}import "server-only";\nimport type { PackData } from "./types";\n\nexport const PACKS: Record<string, PackData> = ${JSON.stringify(packs, null, 1)};\n`;
 
-// Vendored libraries as zip entries: [name, crc32, size, base64 of raw-deflated bytes]
 const crcTable = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const site = path.join(CH, "_vendor/site");
@@ -68,13 +116,11 @@ for (const [name, content] of Object.entries(outputs)) {
   const p = path.join(OUT, name);
   if (check) {
     const cur = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
-    // Deflate output differs between zlib builds, so the vendored entries are compared by path, CRC-32 and size.
     const same = name === "vendor.generated.ts"
       ? (() => { try { const m = /= (\[.*\]);\n$/s.exec(cur); const old = JSON.parse(m[1]); return JSON.stringify(old.map((e) => e.slice(0, 3))) === JSON.stringify(entries.map((e) => e.slice(0, 3))); } catch { return false; } })()
       : cur === content;
     if (!same) { console.error(`${name} is out of date — run node scripts/build-packs.mjs`); stale = true; }
-  }
-  else fs.writeFileSync(p, content);
+  } else fs.writeFileSync(p, content);
 }
 if (stale) process.exit(1);
-console.log(`${check ? "checked" : "wrote"} ${Object.keys(packs).length} pack(s), ${entries.length} vendored files`);
+console.log(`${check ? "checked" : "wrote"} ${Object.keys(packs).length} pack(s) [${Object.values(packs).map((p) => `${p.meta.slug}:${p.meta.stack}`).join(", ")}], ${entries.length} vendored files`);

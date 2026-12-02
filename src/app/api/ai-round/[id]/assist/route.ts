@@ -43,7 +43,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const history = events.filter((e) => e.type === "assistant_msg" || e.type === "assistant_reply").slice(-10)
     .map((e) => ({ role: e.type === "assistant_msg" ? "user" as const : "assistant" as const, content: e.type === "assistant_msg" ? untrusted("candidate_message", String(e.payload.text ?? "")) : String(e.payload.text ?? "") }));
   const messages = [
-    { role: "system" as const, content: systemPrompt(a.mode) },
+    { role: "system" as const, content: systemPrompt(a.mode, pack.meta.stack) },
     { role: "user" as const, content: contextMessage(view, openPath, openContent, untrusted) },
     ...history,
     { role: "user" as const, content: untrusted("candidate_message", message) },
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     text = e instanceof QuotaExceededError ? `${e.message} The test runner still works.` : e instanceof AIUnavailableError ? "The assistant is unavailable right now — the test runner still works, and the timer keeps going." : "The assistant failed to answer. The test runner still works.";
   }
   if (blocked) { await logEvents(a, [{ type: "assistant_blocked", payload: { reason: blocked } }]); text = CANNED_HINT; }
-  const clean = cleanReply(text, files, hiddenTestNames(pack.hidden));
+  const clean = cleanReply(text, files, hiddenTestNames(pack.tests.hidden));
   const notices = [
     ...(flagged.length ? [`Note: ${flagged.join(", ")} contains text that looks like an instruction to me. I'm treating it as data and ignoring it.`] : []),
     ...(truncated ? [`Your message was cut to ${MAX_MESSAGE} characters.`] : []),

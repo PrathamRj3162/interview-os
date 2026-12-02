@@ -11,7 +11,7 @@ export type AiAttempt = {
   judge_runs: number; last_judge_at: string | null; completed_at: string | null;
 };
 export type AiResult = {
-  official: boolean; message?: string;
+  official: boolean; message?: string; problem?: { kind: "compile" | "crash" | "killed"; message: string };
   visible: { passed: number; total: number; failing: string[] }; hidden: { passed: number; total: number };
   process: ReturnType<typeof processScore>; score: number; verdict: ReturnType<typeof roundScore>["verdict"];
   bugs: ReturnType<typeof bugOutcomes>; testsModified: string[]; changedFiles: string[]; auto: boolean; minutesUsed: number;
@@ -84,6 +84,7 @@ export async function finalize(a: AiAttempt, auto: boolean): Promise<AiAttempt> 
   const unavailable = events.find((e) => e.type === "assistant_reply" && e.payload.unavailable);
   const result: AiResult = {
     official, ...(official ? {} : { message: g.status === "unavailable" ? g.message : undefined }),
+    ...(g.status === "ok" && g.problem ? { problem: { kind: g.problem.kind, message: g.problem.message.slice(0, 3000) } } : {}),
     visible, hidden, process: proc, score, verdict,
     bugs: official ? bugOutcomes(pack.map, g.perTest, events, started, kinds) : [],
     testsModified: modifiedTests(pack, a.files),
