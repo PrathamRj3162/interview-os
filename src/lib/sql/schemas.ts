@@ -27,7 +27,7 @@ insert into employees values
  (9,'Isha',3,8,65000,'2023-05-22','isha@co.in'),
  (10,'Jay',null,1,110000,'2021-09-05','jay@co.in'),
  (11,'Kiran',1,2,120000,'2022-08-18','asha@co.in'),
- (12,'Lata',4,1,140000,'2020-06-01','lata@co.in');`,
+ (12,'Lata',4,1,140000,'2017-06-01','lata@co.in');`,
   },
   {
     slug: "shop", title: "Shop (customers, orders, payments)", description: "An online shop: customers, products, orders with line items and payments. Some orders are unpaid; one customer never ordered; one payment is a duplicate.",
@@ -60,7 +60,7 @@ insert into trips values
  (1,1,1,'2024-10-01 08:10',true,220.00,5,8.2),(2,1,2,'2024-10-01 09:30',true,180.00,4,6.0),(3,2,1,'2024-10-01 18:45',false,null,null,null),
  (4,2,2,'2024-10-02 08:05',true,310.00,null,11.5),(5,3,3,'2024-10-02 10:00',true,150.00,3,4.8),(6,3,4,'2024-10-03 21:15',true,400.00,5,14.0),
  (7,1,1,'2024-10-03 08:20',true,230.00,5,8.4),(8,4,3,'2024-10-04 12:00',false,null,null,null),(9,2,1,'2024-10-05 19:10',true,260.00,2,9.1),
- (10,1,2,'2024-10-06 07:55',true,175.00,4,5.9),(11,3,4,'2024-10-06 22:40',true,420.00,4,15.2),(12,4,4,'2024-10-07 09:00',true,140.00,5,4.1);`,
+ (10,1,2,'2024-10-06 07:55',true,175.00,4,5.9),(11,3,4,'2024-10-06 22:40',true,420.00,4,15.2),(12,4,4,'2024-10-07 09:00',true,140.00,5,4.1),(13,3,1,'2024-10-08 15:30',true,300.00,4,10.0);`,
   },
   {
     slug: "social", title: "Social (users, follows, posts, likes)", description: "A small social network: who follows whom, posts and likes. Some users have no posts; one post has no likes; follows are directed.",
