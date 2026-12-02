@@ -97,3 +97,26 @@ describe("starter-code identifiers", () => {
     expect(bad).toEqual([]);
   });
 });
+
+import { copilotReply, isFlawTurn, keptFlaw, wantsCode } from "@/lib/dsa/copilot";
+
+describe("DSA copilot (planted flaws)", () => {
+  it("never flawed on the first code answer; at most one flaw in any three", () => {
+    expect(isFlawTurn(0)).toBe(false);
+    for (let start = 0; start < 30; start++) expect([0, 1, 2].filter((k) => isFlawTurn(start + k)).length).toBeLessThanOrEqual(1);
+  });
+  it("explains without code unless asked; flawed code fails a real test; kept-flaw detection", () => {
+    const slug = MUTATION_PROBLEMS[0].slug;
+    expect(wantsCode("how should I approach this?")).toBe(false);
+    expect(copilotReply(slug, 3, "how should I approach this?", 0, ["Think about windows."]).code).toBeNull();
+    const first = copilotReply(slug, 3, "write the code", 0, []);
+    expect(first.flaw).toBeNull();
+    expect(first.code).toBe(MUTATION_PROBLEMS[0].source);
+    const second = copilotReply(slug, 3, "write the code", 1, []);
+    expect(second.flaw).not.toBeNull();
+    const t = plainTests(slug)!;
+    expect(runOwn(t.problem, second.code!, t.tests).some((ok) => !ok)).toBe(true);
+    expect(keptFlaw(second.code!, second.flaw!)).toBe(true);
+    expect(keptFlaw(MUTATION_PROBLEMS[0].source, second.flaw!)).toBe(false);
+  });
+});

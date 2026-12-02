@@ -238,6 +238,31 @@ export const ANCHORS: Record<string, Anchors> = {
     "Concrete examples that show the values in action.",
     "Several concrete examples showing the values, including trade-offs between them.",
   ],
+  // AI literacy / DSA with a copilot
+  judgement: [
+    "No sense of when AI is or isn't appropriate.",
+    "Some awareness, but uses AI the same way everywhere.",
+    "Clear about when to use AI and when not to, with reasons.",
+    "Nuanced judgement covering risk, privacy, policy and learning, with examples.",
+  ],
+  verification: [
+    "Trusts AI output without checking.",
+    "Checks occasionally or only superficially.",
+    "Verifies AI output with tests or review before relying on it.",
+    "Systematic verification: edge-case tests, reading the code, and confirming claims independently.",
+  ],
+  transparency: [
+    "Hides or ignores AI use and policy.",
+    "Mentions AI use only when asked.",
+    "Open about AI use and follows team policy.",
+    "Proactively transparent and helps the team set good norms.",
+  ],
+  planning: [
+    "Asked for code before understanding the problem.",
+    "Some planning, but mostly prompt-driven.",
+    "Worked out the approach before asking for code.",
+    "Clear plan and complexity target first; used the copilot only for well-defined pieces.",
+  ],
   // DSA formats
   testing: [
     "Never re-ran tests after changing code.",
@@ -487,6 +512,8 @@ export const CORE: Record<KindId, string[]> = {
   dsa_pair: ["approach", "correctness"],
   debugging: ["diagnosis", "fixes"],
   test_writing: ["coverage", "edge_cases"],
+  ai_literacy: ["judgement", "verification"],
+  dsa_ai: ["correctness", "verification"],
 };
 
 export const isCore = (kind: KindId, id: string) => (CORE[kind] ?? []).includes(id);

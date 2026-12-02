@@ -7,7 +7,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
 import { loadInterview } from "@/lib/interview/server";
 import { KINDS, PERSONAS } from "@/lib/interview/config";
-import type { DsaReport, DesignReport, McReport, FundamentalsReport, DebugReport, TwReport, PairReport } from "@/lib/interview/engine";
+import type { DsaReport, DesignReport, McReport, FundamentalsReport, DebugReport, TwReport, PairReport, CopilotReport } from "@/lib/interview/engine";
 import { existingLinesChanged } from "@/lib/mc/scoring";
 import { toView, type ViewReport, type ViewCategory } from "@/lib/interview/report-view";
 import { fmtClock, type CodeNote, type NoteKind } from "@/lib/interview/metrics";
@@ -135,6 +135,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       {r.pair && <PairSection p={r.pair} />}
       {r.debug && <DebugSection d={r.debug} />}
       {r.tw && <TwSection t={r.tw} />}
+      {r.copilot && <CopilotSection c={r.copilot} />}
       {!r.dsa && !r.mc && r.code && (
         <section aria-labelledby="code-h" className="space-y-3">
           <h2 id="code-h" className="text-lg font-medium">Your final code</h2>
@@ -617,6 +618,29 @@ function TwSection({ t }: { t: TwReport }) {
           {t.mutants.map((m) => <li key={m.id} className="flex gap-2"><Badge tone={m.caught ? "success" : "danger"}>{m.caught ? "Caught" : "Missed"}</Badge><span><span className="font-medium">{m.label}:</span> <span className="text-muted">{m.explain}</span></span></li>)}
         </ul>
         <p className="text-xs text-muted">Each planted bug is a small change to a correct solution. A test catches it when the buggy version gives a different answer from your expected output.</p>
+      </Card>
+    </section>
+  );
+}
+
+/** DSA with a copilot: the planted flaws, and whether you caught them. */
+function CopilotSection({ c }: { c: CopilotReport }) {
+  return (
+    <section aria-labelledby="cp-h" className="space-y-3" data-testid="copilot-report">
+      <h2 id="cp-h" className="text-lg font-medium">Copilot flaws</h2>
+      <Card className="space-y-2 p-4 text-sm">
+        <p className="text-muted">{c.questions} question(s) to the copilot · {c.codeAnswers} code answer(s) · {c.flaws.length} contained a planted flaw.</p>
+        {c.flaws.length === 0 ? <p className="text-muted">No flawed answer was given this time (the copilot never plants one in its first code answer).</p> : (
+          <ul className="space-y-2">
+            {c.flaws.map((f, i) => (
+              <li key={i} className="rounded-md border border-border p-2" data-testid="copilot-flaw">
+                <p className="flex flex-wrap items-center gap-2"><Badge tone={f.kept ? "danger" : "success"}>{f.kept ? "You kept it" : "Caught"}</Badge><Badge tone={f.testedAfter ? "success" : "warning"}>{f.testedAfter ? "Tested after" : "Not tested after"}</Badge><span className="font-medium">{f.kind}</span><span className="text-xs text-muted">at {f.atMin} min</span></p>
+                <p className="mt-1 text-muted">{f.explain}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-muted">Using the copilot isn&apos;t penalised. Accepting its code without testing is.</p>
       </Card>
     </section>
   );

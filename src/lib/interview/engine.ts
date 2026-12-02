@@ -375,6 +375,7 @@ export type InterviewReport = {
   debug?: DebugReport;
   tw?: TwReport;
   pair?: PairReport;
+  copilot?: CopilotReport;
   /** Machine coding round: tests, extensibility diff and static facts (all computed in code). */
   mc?: McReport;
   /** System design round v2: level, checklist coverage from verified evidence, red flags, curveball. */
@@ -429,11 +430,14 @@ export type TwReport = { problem: { slug: string; title: string }; valid: number
 /** Two-problem round: time split and results per problem (from server timestamps and judge results). */
 export type PairReport = { switchedAtMin: number | null; problems: { slug: string; title: string; difficulty: string; minutes: number; best: { status: string; passed: number; total: number } | null; phasesReached: string[] }[] };
 
+/** DSA with a copilot: every planted flaw, whether the final code kept it and whether tests ran after it arrived. */
+export type CopilotReport = { codeAnswers: number; questions: number; flaws: { id: string; kind: string; explain: string; atMin: number; kept: boolean; testedAfter: boolean }[] };
+
 export type EvaluationContext = {
   /** Categories measured in code (debugging fixes, mutants caught): scored by the judge, not the AI. */
   measured?: Record<string, { score: number; evidence: string }>;
   /** DSA format reports, copied onto the final report. */
-  formats?: { debug?: DebugReport; tw?: TwReport; pair?: PairReport };
+  formats?: { debug?: DebugReport; tw?: TwReport; pair?: PairReport; copilot?: CopilotReport };
   /** CS fundamentals: the bank questions for this round (with key points). */
   fundamentals?: FundamentalsPrompt;
   /** Machine coding: scores measured in code, categories that don't apply, and the round facts for the report. */
@@ -619,7 +623,7 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     }
     const m2 = ctx.measured?.[r.id];
     if (m2) return { ...base, score: m2.score, anchor: anchors[m2.score - 1], evidence: [{ text: m2.evidence, at: null }], source: "judge" as const };
-    if ((iv.kind === "dsa" || iv.kind === "dsa_pair") && r.id === "correctness" && judged) {
+    if ((iv.kind === "dsa" || iv.kind === "dsa_pair" || iv.kind === "dsa_ai") && r.id === "correctness" && judged) {
       return { ...base, score: judged.score, anchor: anchors[judged.score - 1], evidence: [{ text: judged.evidence, at: null }], source: "judge" as const };
     }
     const evidence: Evidence[] = [];
@@ -713,5 +717,6 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     ...(debug ? { debug } : {}),
     ...(ctx.formats?.tw ? { tw: ctx.formats.tw } : {}),
     ...(ctx.formats?.pair ? { pair: ctx.formats.pair } : {}),
+    ...(ctx.formats?.copilot ? { copilot: ctx.formats.copilot } : {}),
   };
 }

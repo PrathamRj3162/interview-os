@@ -38,7 +38,7 @@ export default async function InterviewRoomPage({ params }: { params: Promise<{ 
   const fmt = iv.format as { type?: string; index?: number; slug?: string } | null | undefined;
   const twProblem = iv.kind === "test_writing" && fmt?.slug ? getProblem(fmt.slug) : null;
   const tw = twProblem && MUTATION_BY_SLUG[twProblem.slug] ? { problem: twProblem, source: MUTATION_BY_SLUG[twProblem.slug].source, tests: String((iv.workspace as { tests?: string } | null)?.tests ?? "") } : undefined;
-  const title = dsa ? `${iv.kind === "debugging" ? "Debugging round" : iv.kind === "dsa_pair" ? "Two-problem round" : "DSA round"} · ${dsa.problem.title}` : twProblem ? `Write the tests · ${twProblem.title}` : mcCtx ? `Machine coding · ${mcCtx.problem.title}` : KINDS[iv.kind]?.name ?? "Interview";
+  const title = dsa ? `${iv.kind === "debugging" ? "Debugging round" : iv.kind === "dsa_pair" ? "Two-problem round" : iv.kind === "dsa_ai" ? "DSA with a copilot" : "DSA round"} · ${dsa.problem.title}` : twProblem ? `Write the tests · ${twProblem.title}` : mcCtx ? `Machine coding · ${mcCtx.problem.title}` : KINDS[iv.kind]?.name ?? "Interview";
   return (
     <InterviewRoom
       id={id}
@@ -55,7 +55,8 @@ export default async function InterviewRoomPage({ params }: { params: Promise<{ 
       dsa={dsaInit}
       mc={mcInit}
       pair={iv.kind === "dsa_pair" ? { index: fmt?.index ?? 0 } : undefined}
-      lockLanguage={iv.kind === "debugging"}
+      lockLanguage={iv.kind === "debugging" || iv.kind === "dsa_ai"}
+      aiMode={iv.kind === "dsa_ai" ? "full" : "off"}
       tw={tw}
       designPhase={iv.kind === "hld" ? iv.phase ?? "requirements" : undefined}
       board={["hld", "lld"].includes(iv.kind) ? { initialElements: ((iv.workspace as { board?: { elements?: Record<string, unknown>[] } } | null)?.board?.elements) ?? [] } : undefined}

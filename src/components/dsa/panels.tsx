@@ -175,7 +175,7 @@ export function PhaseStepper({ phase }: { phase: Phase }) {
  * (focus + ←/→). Below the lg breakpoint, panes become tabs.
  */
 export function SplitPanes({ panes }: { panes: { id: string; label: string; node: ReactNode }[] }) {
-  const [sizes, setSizes] = useState([28, 42, 30]);
+  const [sizes, setSizes] = useState(() => (panes.length === 3 ? [28, 42, 30] : panes.length === 4 ? [22, 34, 22, 22] : panes.map(() => 100 / panes.length)));
   const [tab, setTab] = useState(panes[1]?.id ?? panes[0].id);
   const box = useRef<HTMLDivElement>(null);
 

@@ -14,6 +14,7 @@ import { VoiceSettingsDialog, LevelMeter } from "@/components/voice/voice-ui";
 import { useDsaWorkspace, type DsaInit, type DsaWorkspace } from "@/components/dsa/use-dsa-workspace";
 import { ProblemPanel, EditorPanel, PhaseStepper, SplitPanes } from "@/components/dsa/panels";
 import { TestWritingPanel } from "@/components/dsa/test-writing-panel";
+import { CopilotPanel } from "@/components/dsa/copilot-panel";
 import type { Problem } from "@/lib/dsa/types";
 import type { Phase } from "@/lib/dsa/phases";
 import { boardText, type BoardElement } from "@/lib/interview/board";
@@ -50,6 +51,8 @@ export type RoomProps = {
   lockLanguage?: boolean;
   /** Write-the-tests round. */
   tw?: { problem: Problem; source: string; tests: string };
+  /** AI policy shown on every round: OFF (no AI), or the copilot (DSA with an AI copilot). */
+  aiMode?: "off" | "hint" | "full";
 };
 
 type Net = "idle" | "thinking" | "error";
@@ -425,6 +428,7 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
           <h1 className="truncate font-semibold">{p.title}</h1>
           <p className="truncate text-xs text-muted">{p.personaName} · {p.mode === "mock" ? "Mock interview (no hints)" : "Practice mode"}</p>
         </div>
+        <span data-testid="ai-policy" title={p.aiMode === "full" ? "This round includes an AI copilot (practice)." : "No AI help in this round — like most real interviews."} className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", p.aiMode === "full" ? "bg-accent-soft text-accent" : "bg-surface-3 text-muted")}>{p.aiMode === "full" ? "AI-ON: copilot" : "AI-OFF"}</span>
         <span className={cn("font-mono text-lg font-medium tabular-nums", remaining < 0 ? "text-danger" : remaining < 120 ? "text-warning" : "text-text")} aria-label="Time remaining">{fmt(remaining)}</span>
         <span className={cn("flex items-center gap-1.5 text-xs", mic.state === "listening" ? "text-success" : mic.state === "denied" || mic.state === "error" ? "text-danger" : "text-muted")}>
           {mic.state === "listening" ? <Mic className="size-3.5" aria-hidden /> : <MicOff className="size-3.5" aria-hidden />}
@@ -586,6 +590,7 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
         <SplitPanes panes={[
           { id: "problem", label: "Problem", node: <ProblemPanel problem={ws.problem} /> },
           { id: "code", label: "Code", node: <EditorPanel ws={ws} disabled={paused} lockLanguage={p.lockLanguage} /> },
+          ...(p.aiMode === "full" ? [{ id: "copilot", label: "Copilot", node: <CopilotPanel interviewId={p.id} /> }] : []),
           { id: "chat", label: "Interviewer", node: (
             <div className="flex h-full min-h-0 flex-col gap-3">
               {transcriptEl}

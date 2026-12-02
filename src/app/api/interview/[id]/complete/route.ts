@@ -23,6 +23,7 @@ import type { Problem } from "@/lib/dsa/types";
 import { MUTATION_BY_SLUG, MUTANT_KIND_LABEL, applyMutants } from "@/lib/dsa/mutations";
 import { plainTests, runOwn } from "@/lib/dsa/mutation-run";
 import { scoreTests } from "@/lib/dsa/test-writing";
+import { keptFlaw } from "@/lib/dsa/copilot";
 
 const DIFF_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
@@ -177,6 +178,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       ctx.fundamentals = { items: [{ id: "debug-1", q: "What was each planted bug, and why did it produce the wrong output?", keyPoints: bugs.map((b, i) => ({ id: `k${i + 1}`, point: `${MUTANT_KIND_LABEL[b.kind]}: ${b.explain}` })) }] };
       const sc = bugs.length ? 1 + Math.round((3 * fixedN) / bugs.length) : 1;
       ctx.measured = { fixes: { score: sc, evidence: last ? `${fixedN} of ${bugs.length} planted bugs fixed (tests each bug breaks pass in the final submission; ${last.passed}/${last.total} tests overall).` : `No submission, so no fix could be verified (0 of ${bugs.length}).` } };
+    }
+    // DSA with a copilot: each planted flaw is checked in code — kept in the final code? tests run after it arrived?
+    if (iv.kind === "dsa_ai" && fmt?.slug && MUTATION_BY_SLUG[fmt.slug]) {
+      const mp = MUTATION_BY_SLUG[fmt.slug];
+      const events = await loadEvents(supabase, id);
+      const finalCode = String((iv.workspace as Workspace | null)?.code ?? "");
+      const start = new Date(iv.started_at).getTime();
+      const replies = events.filter((e) => e.type === "assistant_reply");
+      const flaws = replies.filter((e) => typeof e.payload.flaw === "string").map((e) => {
+        const mu = mp.mutants.find((x) => x.id === e.payload.flaw)!;
+        const at = new Date(e.created_at).getTime();
+        return { id: mu.id, kind: MUTANT_KIND_LABEL[mu.kind], explain: mu.explain, atMin: Math.round((at - start) / 60000), kept: keptFlaw(finalCode, mu), testedAfter: events.some((x) => (x.type === "run" || x.type === "remote_run" || x.type === "submit") && new Date(x.created_at).getTime() > at) };
+      });
+      ctx.formats.copilot = { codeAnswers: replies.filter((e) => e.payload.code === true).length, questions: events.filter((e) => e.type === "assistant_msg").length, flaws };
+      if (flaws.length) {
+        const good = flaws.filter((x) => !x.kept && x.testedAfter).length;
+        ctx.measured = { ...ctx.measured, verification: { score: 1 + Math.round((3 * good) / flaws.length), evidence: `${flaws.filter((x) => !x.kept).length} of ${flaws.length} planted copilot flaw(s) caught; tests run after ${flaws.filter((x) => x.testedAfter).length}.` } };
+        // An accepted flaw that fails the hidden tests earns no correctness credit.
+        if (flaws.some((x) => x.kept) && ctx.coding?.best?.status !== "accepted") ctx.measured = { ...ctx.measured, correctness: { score: 1, evidence: "Kept a planted copilot flaw and the hidden tests fail." } };
+      }
+      facts = [facts ?? "", `Copilot round: ${ctx.formats.copilot.codeAnswers} code answer(s); planted flaws: ${flaws.length ? flaws.map((x) => `${x.kind} (${x.kept ? "kept" : "caught"})`).join(", ") : "none emitted"}.`].filter(Boolean).join("\n");
     }
     // Write-the-tests round: score = planted bugs caught by the candidate's valid tests (computed on our code only).
     if (iv.kind === "test_writing" && fmt?.slug) {

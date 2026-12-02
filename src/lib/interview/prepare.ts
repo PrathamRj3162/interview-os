@@ -35,6 +35,12 @@ export async function prepareRound(supabase: SupabaseClient, userId: string, row
   }
   // Debugging: a mutation-ready problem with 2–3 planted bugs in its JavaScript reference.
   // Write-the-tests: the clean reference; the candidate writes tests against it.
+  // DSA with a copilot: a mutation-ready problem, so every planted copilot flaw has a test that exposes it.
+  if (kind === "dsa_ai") {
+    const p = MUTATION_PROBLEMS[Math.floor(Math.random() * MUTATION_PROBLEMS.length)];
+    Object.assign(row, { problem_slug: p.slug, phase: "intro", language: "javascript", ai_mode: "full", format: { type: "dsa_ai", slug: p.slug, seed: Math.floor(Math.random() * 2 ** 31) }, workspace: initialWorkspace(PROBLEM_BY_SLUG[p.slug], "javascript") });
+    return null;
+  }
   if (kind === "debugging" || kind === "test_writing") {
     const p = MUTATION_PROBLEMS[Math.floor(Math.random() * MUTATION_PROBLEMS.length)];
     const seed = Math.floor(Math.random() * 2 ** 31);

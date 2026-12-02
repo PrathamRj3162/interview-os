@@ -92,6 +92,8 @@ export const KINDS = {
   dsa_pair: { name: "Two-problem coding round", defaultPersona: "dsa", coding: true },
   debugging: { name: "Debugging round", defaultPersona: "dsa", coding: true },
   test_writing: { name: "Write-the-tests round", defaultPersona: "dsa", coding: false },
+  ai_literacy: { name: "AI-use behavioural round", defaultPersona: "behavioral", coding: false },
+  dsa_ai: { name: "DSA with an AI copilot", defaultPersona: "dsa", coding: true },
 } as const;
 export type KindId = keyof typeof KINDS;
 
@@ -231,6 +233,20 @@ export const RUBRICS: Record<KindId, { id: string; name: string; desc: string }[
     { id: "strategy", name: "Test strategy", desc: "Explains what each test targets and why" },
     { id: "communication", name: "Communication", desc: "Clear and structured" },
   ],
+  ai_literacy: [
+    { id: "judgement", name: "Judgement", desc: "Knows when AI helps and when not to use it (privacy, policy, learning, risk)" },
+    { id: "verification", name: "Verification", desc: "Checks AI output with tests, sources or review before relying on it" },
+    { id: "transparency", name: "Transparency", desc: "Is open about AI use with the team and follows policy" },
+    { id: "specificity", name: "Specificity", desc: "Real, concrete examples rather than hypotheticals" },
+    { id: "communication", name: "Communication", desc: "Clear and structured" },
+  ],
+  dsa_ai: [
+    { id: "correctness", name: "Correctness", desc: "Working code (judged by hidden tests)" },
+    { id: "verification", name: "Verification", desc: "Tested the copilot's code (edge cases, runs) before trusting it" },
+    { id: "planning", name: "Plan before prompting", desc: "Worked out the approach before asking for code" },
+    { id: "complexity", name: "Complexity analysis", desc: "Derived the complexity themselves, not from the copilot" },
+    { id: "communication", name: "Communication", desc: "Explained choices and what they checked" },
+  ],
   values: [
     { id: "values_alignment", name: "Values alignment", desc: "Stories show the company's stated values in action, not just agreement with them" },
     { id: "specificity", name: "Specificity", desc: "Real, concrete examples rather than hypotheticals" },
@@ -257,5 +273,7 @@ export const KIND_FOCUS: Record<KindId, string> = {
   values: "Company values round. Ask behavioural questions that test the company's stated values (listed under company style). For each value, ask for a specific past situation and probe what they did, why, and the result. Never ask the candidate to recite or agree with values; look for evidence in behaviour.",
   dsa_pair: "Two-problem coding round: TWO problems in one session (the current one is on screen). Keep the pace brisk: clarify briefly, get to a working approach, code, test. Around half time, if they are still on the first problem, suggest wrapping it up and pressing 'Next problem'. Never present the second problem yourself; it appears when they move on.",
   debugging: "Debugging round: the code on screen is a nearly-correct solution with a few planted bugs (the candidate knows this). Ask them to reproduce failures, form a hypothesis, and fix one bug at a time. After each fix, ask what the bug was and why it produced the wrong output. Never point to a bug's line or say what it is.",
-  test_writing: "Write-the-tests round: the candidate writes test cases for a correct implementation of the problem on screen. Ask what each test targets (empty input, single element, boundaries, duplicates, large values, the tricky case). Push for tests that would catch realistic bugs (off-by-one, wrong comparison, wrong base case). Never suggest specific test values."
+  test_writing: "Write-the-tests round: the candidate writes test cases for a correct implementation of the problem on screen. Ask what each test targets (empty input, single element, boundaries, duplicates, large values, the tricky case). Push for tests that would catch realistic bugs (off-by-one, wrong comparison, wrong base case). Never suggest specific test values.",
+  ai_literacy: "AI-use behavioural round. Ask for specific past situations: a time they used an AI tool to get work done, a time they chose NOT to use it and why, a time AI output was wrong and how they found out, how they handle data privacy and team policy, and how they verify AI-generated code. Probe for concrete details and what they personally did.",
+  dsa_ai: "DSA round where the candidate has an AI copilot panel that can write code. The copilot is sometimes subtly wrong on purpose (the candidate is told this). Ask them to explain any code they accept, how they verified it, and to derive the complexity themselves. Never reveal whether a copilot answer was flawed."
 };
