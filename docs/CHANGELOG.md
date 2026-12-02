@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.1 — 2026-12-03 · Audit fixes
+- **Hint-only assistant can no longer hand out the fix.** It blocked fenced code over 3 lines, but every planted bug is a one-line change, and code in `~~~` fences, indented blocks, unclosed fences or several short blocks got through. It now counts code lines across all of these, and blocks any reply that contains one of the pack's correct lines. The generator ships those lines server-only as `fixes`; lines that already appear in the candidate's code are excluded, so the assistant can still quote your current code.
+- Hidden test names are scrubbed case-insensitively (with and without the `test_` prefix). `file:line` checks now cover bare file names and `./` paths.
+- AI-round telemetry: a payload over 20 KB made the server action throw (invalid JSON from a sliced string), and the client re-queued the same batch forever, stopping all later process-score events. It is now stored as a small truncated marker.
+- Quiz grading no longer throws on a non-array `ids` field.
+- **DSA: two problems were unfair in C++ and Java.** Their answers didn't fit the declared `int` return type, so correct C++/Java solutions overflowed and failed. Trapping Rain Water's stress test now uses heights up to 2·10⁴ (n stays 10⁵, so brute force still times out). Number of Longest Increasing Subsequences keeps only inputs whose answer fits 32 bits, as the statement now promises. A new test (`tests/dsa-int-range.test.ts`) checks every int parameter and return in all 3,120 tests across the 350 problems.
+- Passwords are limited to 72 **bytes** (Supabase's limit), with a clear message; emoji and Hindi passwords used to pass validation and then fail as "Incorrect email or password".
+
 ## 0.19.0 — 2026-12-03 · AI-assisted round v2: Node.js and Java stacks
 - **Three stacks:**
   - **Python Flask** (bookshelf-flask);
