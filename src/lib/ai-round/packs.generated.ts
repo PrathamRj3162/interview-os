@@ -208,7 +208,13 @@ export const PACKS: Record<string, PackData> = {
     "visible::test_search_is_case_insensitive",
     "visible::test_sort_order_is_respected"
    ]
-  }
+  },
+  "fixes": [
+   "if any(norm_isbn(b[\"isbn\"]) == key for b in store().books.values()):",
+   "q = (request.args.get(\"q\") or \"\").strip().casefold()",
+   "reverse=(order == \"desc\"))",
+   "@bp.post(\"/books/<int:book_id>/checkout\")"
+  ]
  },
  "orders-node": {
   "meta": {
@@ -415,7 +421,16 @@ export const PACKS: Record<string, PackData> = {
     "visible::summary includes the whole 'to' day",
     "visible::total is exact integer cents"
    ]
-  }
+  },
+  "fixes": [
+   "return { status: 201, body: order };",
+   "total += item.priceCents * item.qty;",
+   "const order = { id: store.nextId++, userId, items, note, totalCents: total, status: \"pending\", createdAt: now().toISOString() };",
+   "if (!o || o.userId !== userId) throw new HttpError(404, \"order not found\");",
+   "const start = (page - 1) * limit;",
+   "if (o.status !== \"pending\") throw",
+   "const end = new Date(to.getTime() + 86_400_000); // inclusive: the whole `to` day"
+  ]
  },
  "wallet-java": {
   "meta": {
@@ -590,6 +605,15 @@ export const PACKS: Record<string, PackData> = {
     "visible::unknownDestinationLeavesSourceUntouched",
     "visible::zeroWithDecimalsRejected"
    ]
-  }
+  },
+  "fixes": [
+   "new Response(200, service.get(parseId(id)).toMap())",
+   "if (fromId.equals(toId))",
+   "if (allowZero ? v.signum() < 0 : v.signum() <= 0)",
+   "if (from.balance.compareTo(amount) < 0)",
+   "if (previous != null) {",
+   "Account to = get(toId);",
+   "if (v.scale() > 2) throw new ApiException(400, \"at most 2 decimal places\");"
+  ]
  }
 };

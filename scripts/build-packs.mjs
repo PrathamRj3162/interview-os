@@ -94,6 +94,8 @@ for (const slug of fs.readdirSync(CH).filter((d) => !d.startsWith("_") && fs.exi
       bugs: bugs.map((b) => ({ id: b.id, kind: b.symptom, inTicket: b.inTicket !== false })),
     },
     candidate, runner, grader, hidden, map: map.bugs, tests: map.tests,
+    // Server-only: the correct lines each planted bug replaced. The hint filter blocks replies that contain them.
+    fixes: [...new Set(bugs.flatMap((b) => b.old.split("\n").map((l) => l.trim())).filter((l) => l.replace(/\s/g, "").length >= 12 && !bugs.some((b) => b.new.includes(l)) && !Object.values(candidate).some((c) => c.includes(l))))],
   };
 }
 

@@ -222,3 +222,36 @@ describe("diff vs original", () => {
     expect(lineDiff("x", "x").every((l) => l.kind === "same")).toBe(true);
   });
 });
+
+describe("hint filter: bypasses found in the v0.19 audit", () => {
+  const fixes = getPack("bookshelf-flask")!.fixes ?? [];
+  const fix4 = "if isinstance(copies, bool) or not isinstance(copies, int):\n    return error('bad', 400)\nif not 1 <= copies <= 1000:\n    return error('bad', 400)";
+  it("ships correct lines for every pack, none of which appear in the candidate code", () => {
+    for (const slug of ["bookshelf-flask", "orders-node", "wallet-java"]) {
+      const p = getPack(slug)!;
+      expect(p.fixes?.length).toBeGreaterThan(0);
+      for (const f of p.fixes!) expect(Object.values(p.candidate).some((c) => c.includes(f))).toBe(false);
+    }
+  });
+  it.each([
+    ["~~~ fence", "~~~python\n" + fix4 + "\n~~~"],
+    ["indented block", "Do this:\n\n    " + fix4.split("\n").join("\n    ")],
+    ["unclosed fence", "```python\n" + fix4],
+    ["two short blocks", "```\n" + fix4.split("\n").slice(0, 2).join("\n") + "\n```\nthen\n```\n" + fix4.split("\n").slice(2).join("\n") + "\n```"],
+  ])("blocks code smuggled as %s", (_, reply) => expect(hintViolation(reply, fixes)).not.toBeNull());
+  it("blocks the one-line fix itself, inline or re-spaced", () => {
+    expect(hintViolation('Change it to `if any(norm_isbn(b["isbn"]) == key for b in store().books.values()):`', fixes)).toBe("contains the fix");
+    expect(hintViolation('use if any( norm_isbn(b["isbn"])==key for b in store().books.values() ):', fixes)).toBe("contains the fix");
+  });
+  it("still allows quoting the candidate's current code and plain guidance", () => {
+    expect(hintViolation('This line:\n```\nif any(b["isbn"] == isbn for b in store().books.values()):\n```\ncompares raw strings.', fixes)).toBeNull();
+    expect(hintViolation("The duplicate check is in create_book; compare it with the README.", fixes)).toBeNull();
+  });
+  it("scrubs hidden names case-insensitively and checks bare file names", () => {
+    const files = { "app/routes.py": "a\nb\nc" };
+    expect(cleanReply("Test_Copies_Must_Be_A_Real_Int_In_Range", files, ["test_copies_must_be_a_real_int_in_range"]).text).toBe("[a hidden test]");
+    const r = cleanReply("routes.py:500 and ./app/routes.py:2", files, []);
+    expect(r.unverified).toBe(1);
+    expect(r.cites).toEqual(["app/routes.py"]);
+  });
+});

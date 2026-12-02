@@ -15,6 +15,8 @@ export type BugMap = Record<string, { symptom: string; inTicket: boolean; visibl
 export type PackData = {
   meta: PackMeta; candidate: Record<string, string>; runner: Record<string, string>; grader: Record<string, string>;
   hidden: Record<string, string>; map: BugMap; tests: { visible: string[]; hidden: string[] };
+  /** Correct source lines the planted bugs replaced (server-only; used to block handed-out fixes in HINT mode). */
+  fixes?: string[];
 };
 /** What the browser receives. */
 export type PackView = { slug: string; title: string; stack: Stack; minutes: number; files: Record<string, string>; readme: string; ticket: string; visibleTests: number; hiddenTests: number };

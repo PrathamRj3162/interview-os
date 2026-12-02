@@ -51,11 +51,30 @@ export function contextMessage(view: { readme: string; ticket: string; files: Re
 }
 
 /** Code-block and diff detection for HINT mode. */
-export function hintViolation(reply: string): string | null {
-  for (const m of reply.matchAll(/```[^\n]*\n([\s\S]*?)```/g)) if (m[1].split("\n").filter((l) => l.trim()).length > 3) return "code block longer than 3 lines";
+const squash = (t: string) => t.replace(/[`*]/g, "").replace(/\s+/g, "").toLowerCase();
+/** Lines that look like code, whatever the markup: ``` or ~~~ fences (closed or cut off), 4-space/tab indents. */
+function codeLines(reply: string): string[] {
+  const out: string[] = [];
+  let fence: string | null = null;
+  for (const line of reply.split("\n")) {
+    const f = /^\s*(```|~~~)/.exec(line);
+    if (f) { fence = fence === f[1] ? null : fence ?? f[1]; continue; }
+    if (fence || (/^( {4,}|\t+)\S/.test(line) && !/^\s*([-*+]|\d+\.)\s/.test(line))) { if (line.trim()) out.push(line); }
+  }
+  return out;
+}
+/**
+ * HINT mode: blocks (1) more than 3 code lines in total across all blocks and fence styles, (2) diffs, and
+ * (3) any reply containing one of the pack's correct lines (`fixes`), even inline or unformatted. The planted bugs
+ * are one-line regressions, so a 3-line limit alone would still let the assistant hand out every fix.
+ */
+export function hintViolation(reply: string, fixes: string[] = []): string | null {
+  if (codeLines(reply).length > 3) return "code block longer than 3 lines";
   if (/^(@@ .* @@|--- a\/|\+\+\+ b\/)/m.test(reply)) return "diff";
   const diffish = reply.split("\n").filter((l) => /^[+-]\s*\S/.test(l) && !/^[-+]\s*(\*|\d+\.)?\s*[A-Za-z][^=(){}]*$/.test(l)).length;
   if (diffish >= 3) return "diff";
+  const flat = squash(reply);
+  for (const fix of fixes) { const k = squash(fix); if (k.length >= 12 && flat.includes(k)) return "contains the fix"; }
   return null;
 }
 
@@ -64,10 +83,17 @@ export const CANNED_HINT = "I can't write the fix for you in this mode. Try narr
 /** Scrubs hidden test names, verifies path:line citations. Returns the cleaned reply and the cited paths. */
 export function cleanReply(reply: string, files: Record<string, string>, hiddenNames: string[]): { text: string; cites: string[]; unverified: number } {
   let text = reply;
-  for (const n of hiddenNames) if (n.length > 6) text = text.split(n).join("[a hidden test]");
+  for (const n of hiddenNames) {
+    if (n.length <= 6) continue;
+    const variants = [...new Set([n, n.replace(/^test_?/i, "")])].filter((v) => v.length > 6);
+    for (const v of variants) text = text.replace(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[a hidden test]");
+  }
   const cites: string[] = [];
   let unverified = 0;
-  text = text.replace(/\b((?:app|src|tests)\/[A-Za-z0-9_./-]+\.(?:py|js|java)|README\.md|TICKET\.md):(\d+)\b/g, (m, path: string, line: string) => {
+  const byBase = new Map<string, string[]>();
+  for (const f of Object.keys(files)) { const b = f.split("/").pop()!; byBase.set(b, [...(byBase.get(b) ?? []), f]); }
+  text = text.replace(/(?<![\w/])(?:\.\/)?((?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:py|js|java|md)):(\d+)\b/g, (m, raw: string, line: string) => {
+    const path = files[raw] != null ? raw : (byBase.get(raw)?.length === 1 ? byBase.get(raw)![0] : raw);
     const c = files[path];
     if (c != null && Number(line) >= 1 && Number(line) <= c.split("\n").length) { if (!cites.includes(path)) cites.push(path); return m; }
     unverified++;

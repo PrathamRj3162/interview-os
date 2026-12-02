@@ -54,7 +54,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     for (let attempt = 0; attempt < 2; attempt++) {
       const r = await chat(attempt ? [...messages, { role: "system" as const, content: "Your previous draft broke the HINT-ONLY rule (no code blocks over 3 lines, no diffs). Answer again in words only." }] : messages, { temperature: 0.3, maxTokens: 700 });
       text = r.text; provider = r.provider; model = r.model;
-      blocked = a.mode === "hint" ? hintViolation(text) : null;
+      blocked = a.mode === "hint" ? hintViolation(text, pack.fixes ?? []) : null;
       if (!blocked) break;
     }
     await recordUsage(supabase, user.id, "ai_round", provider, model);
