@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.18.0 — 2026-12-02 · Report debrief upgrade
+- **Scorecard on every report:**
+  - per competency: a rating, the **signal** (a verified quote), the **concern** and the **next-level bar**;
+  - overall: verdict, **confidence** (based on how much verified evidence there is), **level estimate**, **advance yes/no**, and **what this round could not measure**.
+- **Two-pass evaluation:** an audit pass may only lower an AI-scored area, by one level, and must give a reason. Judge-measured scores (tests, mutants, diffs) can't be touched.
+- **Anti-fluff linter:** generic praise and vague advice are removed from comments, fixes, strengths and weaknesses. Each round type gets original few-shot examples of grounded feedback.
+- **Facts from code:**
+  - a **complexity check** (what you said vs the reference solution vs the timed worst-case test);
+  - **reference answers only from verified content** (the problem bank's reference approach, lesson answers), so AI-written "strong answers" are no longer shown on new reports;
+  - **drills must link to real practice items**.
+- **Honest trends:** a change is shown only against the average of 3+ earlier rounds of the same type and difficulty.
+- **"Was this feedback accurate?"** on every report, and **real interview outcome logging** on Progress (private to you).
+- **Calibration set and `npm run eval:reports`:** 40 original synthetic interviews across every level and round type, scored by the real evaluator. Results go to `docs/evals/`, with targets of ≥70% exact, ≥95% within one level and ≤10% over-scoring.
+- OpenRouter fallback model switched to Gemma 4 31B (free); the free Llama 3.3 70B listing was retired.
+- Migration 0019.
+
 ## 0.17.0 — 2026-12-02 · AI-assisted coding round (Phase G)
 - **AI-assisted repo round** (`/ai-round`): you get a small Flask app with planted regressions, a ticket and failing tests, and 60 minutes to fix it.
   - **Workspace:** file tree, editor, diff against the original, a timer kept on the server, and autosave. A second tab opens read-only, and the round auto-submits when time runs out.

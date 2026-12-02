@@ -11,6 +11,9 @@ E2E: `npm run test:e2e` runs Playwright against a local production build with th
 
 ## DSA round
 
+- `tests/quality.test.ts` — anti-fluff linter, auditor (down only, one level, reason required, judge scores untouchable), scorecard, complexity check, drill validation, the 40-case calibration set and agreement metrics.
+- `npm run eval:reports` — the real evaluator on the 40-case calibration set; writes `docs/evals/<date>-<provider>.md` (targets ≥ 70% exact, ≥ 95% within one, ≤ 10% over-scoring). Needs a working AI provider in `.env.local`.
+- `e2e/debrief.spec.ts` — scorecard, honest trend, feedback accuracy saved, real outcome logged and deleted.
 - `tests/ai-round.test.ts` — the candidate view holds no hidden tests or reference; path/size sanitising; edited tests flagged and never used; only nonce-tagged results for the pack's own tests count; process score rules; score weights and verdict rules; per-bug outcomes; HINT-ONLY filter (code blocks, diffs), hidden-name scrubbing, citation checks, injection detection; diff view.
 - `challenges/*/verify_matrix.py` (CI) — each pack: the reference passes everything, each planted bug is caught by exactly one visible test, each fix raises the visible score by one, order and isolation independent.
 - `e2e/ai-round.spec.ts` — repo round on real Pyodide + Judge0 (blocked fix request, flagged citation, 7/7 visible and 43/43 hidden after the fix, report); copilot round with a kept planted flaw.

@@ -80,3 +80,7 @@ Static content (problems, lessons, quizzes) is referenced by `slug` and lives in
 - `ai_round_attempts (pack_slug, kind, mode, status, started_at, duration_s, files, version, result, judge_runs, last_judge_at)` and `ai_round_events (attempt_id, type, payload)`: written only by the server; users read their own. `files` autosaves with optimistic `version` checks (a stale tab can't overwrite newer work).
 - `mock_interviews.kind` adds `ai_literacy`, `dsa_ai`; `mock_interviews.ai_mode` (`off` / `hint` / `full`); `interview_events.type` adds `assistant_msg`, `assistant_reply`.
 
+## 0019 — Report feedback and real outcomes
+- `report_feedback (interview_id, accurate yes|partly|no, note)`: one per user per report; users may update only `accurate` and `note`.
+- `interview_outcomes (company, stage, outcome, happened_on, note)`: real interviews logged by the user; private (RLS).
+

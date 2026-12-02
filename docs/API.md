@@ -27,6 +27,7 @@ Mutations are Next.js Server Actions (POST, same-origin, CSRF-protected by Next'
 | startLoopAction / openRoundAction | app/actions/loops.ts | company, elimination · loop id | Rounds are created when opened; the loop advances from each round's own result |
 | checkTests | app/actions/dsa-formats.ts | interview id, tests text | Write-the-tests round: saves tests; returns validity and planted bugs caught (which ones only in the report) |
 | startAiRound / saveAiFiles / logAiEvents / submitAiRound | app/actions/ai-round.ts | pack, mode · files, version · events · final files | Server-timed; versioned autosave; one idempotent official grade on Judge0 |
+| saveReportFeedback / logOutcome / deleteOutcome | app/actions/debrief.ts | interview id + yes/partly/no · outcome form | Feedback on report accuracy; real interview outcomes (private) |
 | deleteAccount | app/actions/profile.ts | confirm="DELETE" | Service role; deletes user (cascade) then storage |
 
 Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?db=1` adds `roundTripsMs` from three `ping()` calls. `POST /api/csp-report` collects CSP violation reports (logged, no body stored). `GET /auth/callback` → email confirm / recovery.
