@@ -258,7 +258,15 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
     }
   }, [last, voiceOut, autoListen, paused, tts, mic, p.inputMode, voice.settings.bargeIn]);
 
-  const send = async () => {
+  /** The answer currently being sent (code save + post). Ending the round waits for it, so it's never lost. */
+  const sendingRef = useRef<Promise<void> | null>(null);
+  const send = () => {
+    const run = sendNow();
+    sendingRef.current = run;
+    void run.finally(() => { if (sendingRef.current === run) sendingRef.current = null; });
+    return run;
+  };
+  const sendNow = async () => {
     const content = (draft + (mic.interim ? " " + mic.interim : "")).trim();
     if (!content || net === "thinking") return;
     mic.stop(); tts.cancel(); voice.cancelAutoSend();
@@ -317,6 +325,8 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
 
   const end = async () => {
     mic.stop(); tts.cancel(); setConfirmEnd(false); setEnding("evaluating"); setEndMsg(null); setStages([]); setSummary(null);
+    // An answer still on its way (saving code, then posting) must land before the round closes.
+    if (sendingRef.current) await sendingRef.current.catch(() => {});
     // Instant spoken feedback (small, fast call) while the full report is built.
     void fetch(`/api/interview/${p.id}/summary`, { method: "POST" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d?.text) return;
