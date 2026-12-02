@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0 — 2026-12-02 · AI-assisted coding round (Phase G)
+- **AI-assisted repo round** (`/ai-round`): you get a small Flask app with planted regressions, a ticket and failing tests, and 60 minutes to fix it.
+  - **Workspace:** file tree, editor, diff against the original, a timer kept on the server, and autosave. A second tab opens read-only, and the round auto-submits when time runs out.
+  - **Visible tests** run in your browser, using Pyodide with our own Flask wheels; nothing is fetched from PyPI.
+  - **Official grading** runs on the free Judge0 with the pack's **original** tests plus 43 hidden tests, which never reach the browser. Edited tests are restored, and printed fake results are ignored.
+- **AI-ON (hint only) or AI-OFF.** The assistant sees only the README, the ticket, the visible tests and the open file.
+  - Its rules are enforced in code: code blocks over 3 lines and diffs are blocked, hidden test names are scrubbed, and invented `file:line` citations are flagged.
+  - Instructions planted in repo files are treated as data and pointed out to you.
+- **Score** = 60% visible tests + 30% hidden tests + 10% process. The process score is rule-based from the event log: running the full suite, reading the tests first, not getting stuck for 15+ minutes, checking what the assistant said, not repeating the same failing run. The verdict follows fixed rules. The report shows per-bug results, hidden-test categories (never names), and how you used the assistant.
+- **DSA with an AI copilot:** the copilot sometimes gives subtly wrong code on purpose (never in its first code answer, at most one in every three), and every flaw has a CI-proven failing test. The report shows which flaws you kept and whether you tested afterwards.
+- **AI-use behavioural round.**
+- **AI-ON / AI-OFF badge** on every interview, with a reminder that real interviews usually forbid AI unless the invite allows it.
+- **CI gates:** every pack's `verify_matrix.py` must print ALL GOOD, candidate folders can't contain hidden material, and the generated modules must be current.
+- Migration 0018.
+
 ## 0.16.0 — 2026-12-02 · DSA formats and a 350-problem bank (Phase F)
 - **Two-problem round** (45–60 min): press "Next problem" to move on. The server records when you did, so the report's time split, per-problem phases and results come from its clock and from the judge.
 - **Debugging round:** a nearly-correct JavaScript solution with 2–3 planted bugs (off-by-one, wrong comparison, wrong base case, missing modulo, wrong update or initial value).

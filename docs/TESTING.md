@@ -11,6 +11,9 @@ E2E: `npm run test:e2e` runs Playwright against a local production build with th
 
 ## DSA round
 
+- `tests/ai-round.test.ts` — the candidate view holds no hidden tests or reference; path/size sanitising; edited tests flagged and never used; only nonce-tagged results for the pack's own tests count; process score rules; score weights and verdict rules; per-bug outcomes; HINT-ONLY filter (code blocks, diffs), hidden-name scrubbing, citation checks, injection detection; diff view.
+- `challenges/*/verify_matrix.py` (CI) — each pack: the reference passes everything, each planted bug is caught by exactly one visible test, each fix raises the visible score by one, order and isolation independent.
+- `e2e/ai-round.spec.ts` — repo round on real Pyodide + Judge0 (blocked fix request, flagged citation, 7/7 visible and 43/43 hidden after the fix, report); copilot round with a kept planted flaw.
 - `tests/mutations.test.ts` — every mutation-ready reference passes all hidden tests and every planted bug fails at least one; bug picks are deterministic; the write-the-tests parser/scorer (bad JSON, arity, types, size limits, wrong expected outputs, strong vs happy-path tests); bank ≥ 340 with follow-ups pointing at real parents; patterns and the 12-week path.
 - `e2e/dsa-formats.spec.ts` — a debugging round graded on its planted bugs (fix verified on Judge0), a two-problem round reporting the time split, a write-the-tests round scored by bugs caught.
 - `tests/loops.test.ts` — 40 company/loop presets (rounds valid, verified month, https sources; Amazon = OA → 2 interviews → bar raiser), new round rubrics and anchors, round outcomes, elimination, the debrief decision (bar-raiser veto, No Hire, borderline, Strong Hire), debrief evidence, story themes and coverage, retell facts.

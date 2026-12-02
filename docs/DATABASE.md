@@ -76,3 +76,7 @@ Static content (problems, lessons, quizzes) is referenced by `slug` and lives in
 - `mock_interviews.format` (jsonb): the problem pair and when the candidate moved on, the planted bug ids, or the problem to test. Set at creation; afterwards only the server changes it (no user update grant).
 - `interview_events.type` adds `switch`. Debugging-round submissions use `problem_slug = 'dbg:<slug>'` so they never count as solves.
 
+## 0018 — AI-assisted round
+- `ai_round_attempts (pack_slug, kind, mode, status, started_at, duration_s, files, version, result, judge_runs, last_judge_at)` and `ai_round_events (attempt_id, type, payload)`: written only by the server; users read their own. `files` autosaves with optimistic `version` checks (a stale tab can't overwrite newer work).
+- `mock_interviews.kind` adds `ai_literacy`, `dsa_ai`; `mock_interviews.ai_mode` (`off` / `hint` / `full`); `interview_events.type` adds `assistant_msg`, `assistant_reply`.
+

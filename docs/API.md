@@ -26,6 +26,7 @@ Mutations are Next.js Server Actions (POST, same-origin, CSRF-protected by Next'
 | saveStory / deleteStory / mapStory / gradeRetell / startStoryRound | app/actions/stories.ts | story fields · id · retell, seconds | Mapping and retell credit only verified quotes; mapping is written by the server |
 | startLoopAction / openRoundAction | app/actions/loops.ts | company, elimination · loop id | Rounds are created when opened; the loop advances from each round's own result |
 | checkTests | app/actions/dsa-formats.ts | interview id, tests text | Write-the-tests round: saves tests; returns validity and planted bugs caught (which ones only in the report) |
+| startAiRound / saveAiFiles / logAiEvents / submitAiRound | app/actions/ai-round.ts | pack, mode · files, version · events · final files | Server-timed; versioned autosave; one idempotent official grade on Judge0 |
 | deleteAccount | app/actions/profile.ts | confirm="DELETE" | Service role; deletes user (cascade) then storage |
 
 Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?db=1` adds `roundTripsMs` from three `ping()` calls. `POST /api/csp-report` collects CSP violation reports (logged, no body stored). `GET /auth/callback` → email confirm / recovery.
@@ -51,3 +52,9 @@ Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?d
 |---|---|---|
 | `/api/oa/[id]/run?slug=` | POST `{language, code, mode}` | Run = examples, Submit = hidden tests (best result kept). Only for a problem in the open coding section, before its deadline. Counts toward the daily judge limit. |
 | `/api/oa/[id]/save?slug=` | POST `{workspace}` | Editor autosave for the open coding section. |
+
+## AI-assisted round routes
+| Route | Method | Notes |
+|---|---|---|
+| `/api/ai-round/[id]/assist` | POST `{message, openPath, openContent}` | Repo assistant. Read-only; sees README, ticket, visible tests and the open file. HINT-ONLY filter enforced in code; one message in flight; shared AI quota. |
+| `/api/interview/[id]/copilot` | POST `{message}` | DSA copilot (FULL). Deterministic; planted flaws on a schedule; every reply logged with its flaw id. |
