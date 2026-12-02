@@ -11,7 +11,10 @@ E2E: `npm run test:e2e` runs Playwright against a local production build with th
 
 ## DSA round
 
-- `tests/dsa-bank.test.ts` — all 206 problems: every problem has 3 hints and a reference; every statement example agrees with the reference; hidden tests are deterministic; **every reference solution passes all tests through the real JavaScript harness** (program generation → node → output parsing → grading).
+- `tests/aptitude.test.ts` — every aptitude template over 1,000 seeds: 4 distinct options, a valid answer, a worked solution, no NaN; deterministic and varied.
+- `tests/oa-engine.test.ts` — presets (style labels, review month, NQT-style pattern), plans per preset, no answers in the client copy, MCQ and coding grading, deadlines, weak areas, the 60-scenario work-style bank.
+- `e2e/oa.spec.ts` — a full sectional mock on 15-second fixture sections: auto-submit, a manual submit, section-wise results, planner tasks, and `secret` unreadable with the candidate's own session.
+- `tests/dsa-bank.test.ts` — all 246 problems: every problem has 3 hints and a reference; every statement example agrees with the reference; hidden tests are deterministic; **every reference solution passes all tests through the real JavaScript harness** (program generation → node → output parsing → grading).
 - `tests/dsa-harness.test.ts` — hand-written Python/C++/Java/JS solutions covering every value type (including linked lists and trees) pass through their harnesses using local toolchains (Java runs in CI; skipped if a toolchain is missing); starter code compiles for every signature; per-test exceptions, spoofed result markers, compile errors, hidden-test redaction and line-number mapping.
 - `tests/content.test.ts` — review gate (visibility, admin preview, version re-review, report hiding, confirmed-email admins), every registered item passes its checks (24 cases, 25 primers, 20 drill questions, estimation templates), key-point quote verification.
 - `tests/board.test.ts` — whiteboard → text (bound/unbound arrows, labels, free text, deleted elements, caps, refs).

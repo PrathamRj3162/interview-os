@@ -61,3 +61,7 @@ Static content (problems, lessons, quizzes) is referenced by `slug` and lives in
 - `mock_interviews.kind` accepts `machine_coding`; `mc_problem` (bank slug, insertable at setup); phases `build`, `review`.
 - `mock_interviews.mc_snapshot` (< 200 KB): the files saved at the reveal, written only by the server (users can't update it), used for the extensibility diff.
 - Hidden-test submits go to `submissions` (server-only writes) with `problem_slug = 'mc:<slug>'`, so they never count as DSA solves or DSA coding accuracy.
+
+## 0015 — Online assessments
+- `oa_attempts (preset, status, current_section, sections, answers, results, secret, tab_switches, judge_runs, last_judge_at)`. Only the server writes to it (service role, after an ownership check), so section timers and grading can't be bypassed. Users can read their own rows except `secret` (aptitude seeds and option orders); column grants enforce that.
+- `study_tasks.source` adds `assessment` (weak topics from a finished assessment, platform-made like report tasks).

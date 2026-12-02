@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0 — 2026-12-02 · Online assessments and aptitude (Phase D)
+- **Exam mode** (`/oa`): each section has its own hard timer and auto-submits when time runs out. Timers live on the server, so closing the tab doesn't pause them. There's no AI anywhere in an assessment, pasting into the editor is turned off, and an optional full-screen button is available. A tab-switch counter is shown only to you. Coding is scored by the share of hidden tests your best submission passes, with no negative marking.
+- **Presets**, labelled as approximate style practice with a last-reviewed month: Amazon-style (2 problems in 70 min + work style), Uber-style (4 in ~75), Flipkart-style (3 in 90), Swiggy-style (coding + CS MCQ), Goldman-style (aptitude + coding).
+- **NQT-style sectional mock:** three Foundation sections (numerical, verbal, reasoning) with their own timers, then Advanced aptitude and 3 coding problems in 90 minutes. The pattern is a config block, so it can be updated each season.
+- **40 OA-style coding problems** with longer story statements (bank 206 → 246), each with hints, a reference and hidden tests.
+- **Aptitude engine:** 29 templates (numerical, reasoning, verbal) with worked solutions and fresh numbers every time. CI checks every template over 1,000 seeds.
+- **Work-style practice:** 60 original scenarios mapped to Amazon's 16 public Leadership Principles, with the reasoning shown. They are not real assessment items.
+- **Results:** per section you get score, accuracy, speed, a topic breakdown and an answer review with worked solutions, plus your trend on the preset. The weakest topics are added to your study plan. Nothing here claims to show real cut-offs.
+- Migration 0015 (`oa_attempts`).
+
 ## 0.13.1 — 2026-12-02 · Everything live for everyone
 - All content (24 design cases → 45 with LLD, primers, drills, the estimation trainer, machine coding problems, LLD lessons, lessons, SQL, predict-the-output, track quizzes) now ships **live for every user**. New content in later phases ships live too. `/review` remains for admins to pull an item back and to resolve user reports.
 

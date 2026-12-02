@@ -21,6 +21,8 @@ Mutations are Next.js Server Actions (POST, same-origin, CSRF-protected by Next'
 | gradePrimer | app/actions/learn.ts | slug, answers[] | Server-graded primer checks; all correct = studied |
 | gradeDesignDrill | app/actions/design-drill.ts | items[{slug, answer}] | Key points credited only with quotes verified in code; misses → flashcards; one AI request |
 | gradeExplain / checkPredict | app/actions/explain.ts | id, answer | Explain-it key points (verified quotes; misses → cards) · predict-the-output checked on the server |
+| startOa / saveOaAnswers / submitOaSection / noteTabSwitch | app/actions/oa.ts | preset · attempt id, section, answers | Server-timed sections; late answers are refused and the section auto-submits with what was saved |
+| checkAptitude / checkWorkStyle | app/actions/oa.ts | topic+seed / id+order, choice | Practice answers checked on the server |
 | deleteAccount | app/actions/profile.ts | confirm="DELETE" | Service role; deletes user (cascade) then storage |
 
 Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?db=1` adds `roundTripsMs` from three `ping()` calls. `POST /api/csp-report` collects CSP violation reports (logged, no body stored). `GET /auth/callback` → email confirm / recovery.
@@ -38,3 +40,9 @@ Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?d
 | `POST /api/interview/:id/complete` | — | Idempotent report generation (status lock, service role). With `Accept: text/event-stream` it streams `stage` events then `done`. Falls back to a chunked evaluation if the one-shot call fails. DSA facts, metrics, verdict and paste flags are computed in code. |
 | `POST /api/voice/stt` | multipart `audio` (≤4 MB) | Whisper via Groq, only when `GROQ_API_KEY` is set (503 otherwise); counts toward the daily AI limit. |
 | `GET /api/notifications` · `POST` | — | Derived in-app notifications with unread state; POST marks all read. |
+
+## Online assessment routes
+| Route | Method | Notes |
+|---|---|---|
+| `/api/oa/[id]/run?slug=` | POST `{language, code, mode}` | Run = examples, Submit = hidden tests (best result kept). Only for a problem in the open coding section, before its deadline. Counts toward the daily judge limit. |
+| `/api/oa/[id]/save?slug=` | POST `{workspace}` | Editor autosave for the open coding section. |
