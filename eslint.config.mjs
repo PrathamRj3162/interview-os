@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Repo-round packs and the flaw library are plain CommonJS/Python/Java fixtures, checked by their own CI gates.
+    "challenges/**",
   ]),
 ]);
 
