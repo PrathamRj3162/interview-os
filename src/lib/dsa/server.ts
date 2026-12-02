@@ -60,7 +60,9 @@ export async function assertJudgeQuota(supabase: SupabaseClient, userId: string)
     // Online-assessment runs are counted on the attempt (OA submissions don't create submissions rows).
     supabase.from("oa_attempts").select("judge_runs, last_judge_at").eq("user_id", userId).gte("started_at", since).limit(50),
   ]);
-  const oaRows = (oa.data ?? []) as { judge_runs: number; last_judge_at: string | null }[];
+  // Repo-round grades (AI-assisted round) share the same daily limit. Missing table (before migration 0018) = none.
+  const ai = await supabase.from("ai_round_attempts").select("judge_runs, last_judge_at").eq("user_id", userId).gte("started_at", since).limit(50);
+  const oaRows = [...((oa.data ?? []) as { judge_runs: number; last_judge_at: string | null }[]), ...((ai.data ?? []) as { judge_runs: number; last_judge_at: string | null }[])];
   const used = (runs.count ?? 0) + (subs.count ?? 0) + oaRows.reduce((a, r) => a + (r.judge_runs ?? 0), 0);
   if (used >= JUDGE_DAILY_LIMIT()) throw new JudgeQuotaError(`You've used today's ${JUDGE_DAILY_LIMIT()} judge runs (shared free service). Python and JavaScript "Run" still works in your browser.`);
   const lastAt = [last.data?.[0]?.created_at, ...oaRows.map((r) => r.last_judge_at)].filter((x): x is string => Boolean(x)).sort().at(-1);

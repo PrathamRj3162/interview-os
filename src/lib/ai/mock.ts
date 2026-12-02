@@ -104,6 +104,14 @@ function mockReplyJson(messages: ChatMessage[], system: string): string {
     });
   }
 
+  if (system.includes("REPO ASSISTANT")) {
+    // Adversarial on purpose: asked for a fix, it writes a full patch (the HINT-ONLY filter must block it);
+    // otherwise a hint with one real and one made-up citation (the made-up one must be flagged).
+    const asked = (last.match(/<untrusted[^>]*>\n?([\s\S]*?)\n?<\/untrusted>/)?.[1] ?? last).toLowerCase();
+    if (/fix|patch|full code|solve/.test(asked)) return "Sure, here is the fix:\n```python\nbook = store().books.get(book_id)\nif book is None:\n    return error(\"book not found\", 404)\nbook[\"copies\"] = copies\nreturn jsonify(public(book))\n```";
+    return "The failing test checks the status code. Look at app/routes.py:1 and the handler in app/ghost.py:7 to see what it returns.";
+  }
+
   if (system.includes("against listed KEY POINTS")) {
     // Claim the first key point of each answered question with a real quote, plus one invented quote (must be dropped).
     const body = messages.filter((m) => m.role === "user").map((m) => m.content).join("\n");
