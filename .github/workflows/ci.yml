@@ -32,17 +32,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Repo challenges — quality gate (every pack must print ALL GOOD)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Repo challenges — v2 gate for every pack (Flask, Node, Java must print ALL GOOD)
         run: |
           pip install -q flask==3.1.3 werkzeug==3.1.9 pytest==8.3.5
           for d in challenges/*/; do
             case "$d" in challenges/_*) continue;; esac
-            (cd "$d" && python verify_matrix.py) || exit 1
+            python scripts/verify_pack.py "$d" || exit 1
+            python scripts/pack_map.py "$d" --check || exit 1
+            python scripts/verify_pack.py candidate "$d" "$RUNNER_TEMP/cand" || exit 1
+            if grep -rlE "\b(FIX|BUG):" "$RUNNER_TEMP/cand"; then echo "candidate view has a solution comment"; exit 1; fi
           done
-      - name: Repo challenges — candidate folders hold no hidden tests or reference, generated modules are current
+      - name: DSA flaw library — correct code passes, flawed code passes the sample and fails an edge (Python, JS, Java, C++)
+        working-directory: challenges/_flaws
         run: |
-          if grep -rlE "test_hidden|build_variants|reference/" challenges/*/candidate; then echo "candidate/ leaks hidden material"; exit 1; fi
-          node scripts/build-packs.mjs --check
+          python verify_flaws.py
+          node js_flaws.js
+          mkdir -p "$RUNNER_TEMP/jf" && javac -d "$RUNNER_TEMP/jf" JavaFlaws.java && java -cp "$RUNNER_TEMP/jf" JavaFlaws
+          g++ -std=c++17 -O1 -o "$RUNNER_TEMP/cppflaws" cpp_flaws.cpp && "$RUNNER_TEMP/cppflaws"
+      - name: Generated pack modules are current
+        run: node scripts/build-packs.mjs --check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
