@@ -19,7 +19,7 @@ describe("aptitude generators", () => {
         expect(q.options.every((o) => !/NaN|Infinity|undefined/.test(o)), `${g.topic}#${seed} ${JSON.stringify(q.options)}`).toBe(true);
       }
     }
-  });
+  }, 30_000); // 29 templates × 1,000 seeds
   it("is deterministic and produces variety", () => {
     expect(generate("percentages", 42)).toEqual(generate("percentages", 42));
     const numeric = GENERATORS.filter((g) => g.section === "numerical");
