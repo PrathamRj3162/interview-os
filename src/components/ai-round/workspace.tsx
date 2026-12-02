@@ -7,15 +7,15 @@ import { Bot, Clock, FileCode2, FileText, FlaskConical, Loader2, Send, ShieldOff
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/interactive";
 import { cn } from "@/lib/utils";
-import { logAiEvents, saveAiFiles, submitAiRound } from "@/app/actions/ai-round";
+import { logAiEvents, runAiVisible, saveAiFiles, submitAiRound } from "@/app/actions/ai-round";
 import { runRepoTests, warmRunner } from "@/lib/ai-round/py-runner";
 import { hunks, lineDiff } from "@/lib/ai-round/diff";
-import type { AiMode } from "@/lib/ai-round/types";
+import { canonicalTestId, STACKS, type AiMode, type Stack } from "@/lib/ai-round/types";
 
 const CodeEditor = dynamic(() => import("@/components/dsa/code-editor").then((m) => m.CodeEditor), { ssr: false, loading: () => <p className="p-3 text-sm text-muted">Loading editor…</p> });
 
 type Props = {
-  id: string; title: string; mode: AiMode; deadline: number; serverNow: number;
+  id: string; title: string; stack: Stack; mode: AiMode; deadline: number; serverNow: number;
   original: Record<string, string>; files: Record<string, string>; version: number; visibleTotal: number; hiddenTotal: number;
 };
 type Ev = { type: "run" | "run_all" | "open_file" | "edit" | "paste" | "test_modified" | "tab_blur"; payload: Record<string, unknown> };
@@ -42,7 +42,8 @@ export function AiRoundWorkspace(p: Props) {
   const edited = useRef(new Set<string>());
   const [narrow, setNarrow] = useState(false);
   useEffect(() => { const f = () => setNarrow(window.innerWidth < 900); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  useEffect(() => { warmRunner(); }, []);
+  const st = STACKS[p.stack];
+  useEffect(() => { if (st.runsIn === "browser") warmRunner(); }, [st.runsIn]);
 
   const push = (e: Ev) => { queue.current.push(e); };
   const flushEvents = useCallback(async () => { const batch = queue.current.splice(0, 20); if (batch.length) await logAiEvents(p.id, batch).catch(() => { queue.current.unshift(...batch); }); }, [p.id]);
@@ -108,33 +109,43 @@ export function AiRoundWorkspace(p: Props) {
     if (running) return;
     setRunning(true); setOutput("");
     await save();
+    if (st.runsIn === "server") {
+      // Node/Java: the free code judge runs the original visible tests; the server logs the run itself.
+      setRunStatus(p.stack === "java" ? "Compiling and running on the code judge…" : "Running on the code judge…");
+      const r = await runAiVisible(p.id, filesRef.current).catch(() => ({ status: "unavailable" as const, results: {}, output: "Couldn't reach the server. Your work is saved — try again." }));
+      setRunning(false); setRunStatus("");
+      setOutput(r.output);
+      setResults(r.status === "ok" ? r.results : null);
+      return;
+    }
     const r = await runRepoTests(Object.fromEntries(Object.entries(filesRef.current).filter(([k]) => k.endsWith(".py"))), { onStatus: setRunStatus });
     setRunning(false); setRunStatus("");
     setOutput(r.output);
     if (r.status === "ok") {
-      setResults(r.results);
-      const vis = Object.entries(r.results).filter(([k]) => k.includes("test_visible"));
+      const canon = Object.fromEntries(Object.entries(r.results).map(([k, v]) => [canonicalTestId(k), v]));
+      setResults(canon);
+      const vis = Object.entries(canon).filter(([k]) => k.startsWith("visible::"));
       push({ type: "run_all", payload: { passed: vis.filter(([, ok]) => ok).length, total: p.visibleTotal, failing: vis.filter(([, ok]) => !ok).map(([k]) => k) } });
     } else setResults(null);
     void flushEvents();
   };
-  const visResults = results ? Object.entries(results).filter(([k]) => k.includes("test_visible")) : [];
+  const visResults = results ? Object.entries(results).filter(([k]) => k.startsWith("visible::")) : [];
   const passing = visResults.filter(([, ok]) => ok).length;
 
   if (narrow) return <div className="rounded-xl border border-border bg-surface p-6 text-sm" role="status">This round needs a wider screen (at least 900 px) for the editor, tests and assistant side by side. Your timer is running — open it on a laptop or desktop. You can read reports on any screen.</div>;
 
   const content = files[active] ?? "";
-  const isPy = active.endsWith(".py");
+  const isCode = /\.(py|js|java)$/.test(active);
   return (
     <div className="flex h-[calc(100dvh-5rem)] min-h-[36rem] flex-col gap-2" data-testid="ai-round">
       <header className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2">
-        <div className="min-w-0"><p className="text-xs text-muted">AI-assisted repo round</p><h1 className="truncate font-semibold">{p.title}</h1></div>
+        <div className="min-w-0"><p className="text-xs text-muted" data-testid="ai-stack">AI-assisted repo round · {st.label}</p><h1 className="truncate font-semibold">{p.title}</h1></div>
         <span data-testid="ai-mode" className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", p.mode === "off" ? "bg-surface-3 text-muted" : "bg-accent-soft text-accent")}>{p.mode === "off" ? "AI: OFF" : "AI: HINT-ONLY"}</span>
         <span role="timer" aria-label="Time left" data-testid="ai-timer" className={cn("ml-auto flex items-center gap-1 font-mono text-lg tabular-nums", left < 5 * 60_000 && "text-danger")}><Clock className="size-4" aria-hidden />{fmt(left)}</span>
         <span className="text-xs text-muted" aria-live="polite">{saveNote}</span>
         <Button size="sm" onClick={() => setConfirm(true)} disabled={submitting}>{submitting ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5" aria-hidden />}Submit</Button>
       </header>
-      <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs" data-testid="ai-banner">Practice round ({p.mode === "off" ? "AI-OFF" : "AI-ON"}). In real Amazon interviews GenAI is NOT allowed unless the invite says so. Make the failing tests pass without changing the tests — edited tests are restored when you submit.</p>
+      <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs" data-testid="ai-banner">Practice round ({p.mode === "off" ? "AI-OFF" : "AI-ON"}). In real Amazon interviews GenAI is NOT allowed unless the invite says so. Make the failing tests pass without changing the tests or the test runner — edited tests and runner files are restored when you submit.</p>
       {submitMsg && <p role="alert" className="text-sm text-danger">{submitMsg}</p>}
       {submitting && <p role="status" className="text-sm text-muted">Grading on the server with the hidden tests (usually 5–20 s)…</p>}
 
@@ -144,7 +155,7 @@ export function AiRoundWorkspace(p: Props) {
             {paths.map((path) => (
               <li key={path}>
                 <button type="button" onClick={() => openFile(path)} className={cn("flex w-full items-center gap-1.5 rounded px-2 py-1 text-left", active === path ? "bg-accent-soft" : "hover:bg-surface-2")} aria-current={active === path ? "true" : undefined}>
-                  {path.endsWith(".py") ? <FileCode2 className="size-3.5 shrink-0 text-muted" aria-hidden /> : <FileText className="size-3.5 shrink-0 text-muted" aria-hidden />}
+                  {/\.(py|js|java)$/.test(path) ? <FileCode2 className="size-3.5 shrink-0 text-muted" aria-hidden /> : <FileText className="size-3.5 shrink-0 text-muted" aria-hidden />}
                   <span className="truncate font-mono text-xs">{path}</span>
                   {changed(path) && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-accent" aria-label="changed" />}
                 </button>
@@ -164,15 +175,15 @@ export function AiRoundWorkspace(p: Props) {
               <pre className="h-full overflow-auto p-3 font-mono text-xs leading-5" data-testid="ai-diff">
                 {hunks(lineDiff(p.original[active] ?? "", content)).map((l, i) => l.kind === "gap" ? <div key={i} className="text-muted">⋯</div> : <div key={i} className={l.kind === "add" ? "bg-success/15" : l.kind === "del" ? "bg-danger/15" : ""}>{l.kind === "add" ? "+ " : l.kind === "del" ? "- " : "  "}{l.text}</div>)}
               </pre>
-            ) : isPy ? (
-              <CodeEditor key={active} value={content} language="python" onChange={(t) => change(active, t)} onPaste={(n) => { if (n >= 200) push({ type: "paste", payload: { chars: n, path: active } }); }} readOnly={readOnly} label={`Editor: ${active}`} />
+            ) : isCode ? (
+              <CodeEditor key={active} value={content} language={st.language} onChange={(t) => change(active, t)} onPaste={(n) => { if (n >= 200) push({ type: "paste", payload: { chars: n, path: active } }); }} readOnly={readOnly} label={`Editor: ${active}`} />
             ) : <pre className="h-full overflow-auto whitespace-pre-wrap p-3 text-sm">{content}</pre>}
           </div>
           <div className="flex min-h-0 flex-col rounded-xl border border-border bg-surface">
             <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
               <FlaskConical className="size-4 text-accent" aria-hidden />
               <Button size="sm" variant="secondary" onClick={() => void run()} disabled={running} data-testid="run-tests">{running ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}Run all visible tests</Button>
-              <span className="text-xs text-muted" aria-live="polite" data-testid="ai-run-summary">{running ? runStatus : results ? `${passing} of ${p.visibleTotal} visible tests passing` : `Runs in your browser · ${p.visibleTotal} visible, ${p.hiddenTotal} hidden (on Submit)`}</span>
+              <span className="text-xs text-muted" aria-live="polite" data-testid="ai-run-summary">{running ? runStatus : results ? `${passing} of ${p.visibleTotal} visible tests passing` : `${st.runsIn === "browser" ? "Runs in your browser" : "Runs on the free code judge (one run every 8 s)"} · ${p.visibleTotal} visible, ${p.hiddenTotal} hidden (on Submit)`}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-auto p-2 text-xs">
               {visResults.length > 0 && <ul className="mb-2 space-y-0.5">{visResults.map(([k, ok]) => <li key={k} className="flex items-center gap-1.5 font-mono">{ok ? <CheckCircle2 className="size-3.5 text-success" aria-label="pass" /> : <XCircle className="size-3.5 text-danger" aria-label="fail" />}{k.split("::")[1]}</li>)}</ul>}

@@ -38,7 +38,8 @@ export default async function AiRoundReport({ params }: { params: Promise<{ id: 
         <Card><p className="text-xs text-muted">Hidden tests</p><p className="font-mono text-2xl tabular-nums" data-testid="ai-hidden">{r.hidden.passed}/{r.hidden.total}</p></Card>
       </div>
       <Card className="space-y-1 text-sm"><h2 className="font-medium">How this was scored</h2><ul className="list-disc pl-5 text-muted">{r.verdict.steps.map((s) => <li key={s}>{s}</li>)}</ul><p className="text-xs text-muted">Tests decide 90% of the score, and the process score comes from rules applied to your editor and run log. No AI opinion is involved. The original tests were used, whatever you changed.</p></Card>
-      {r.testsModified.length > 0 && <p role="note" className="text-sm text-warning">You edited {r.testsModified.join(", ")}. The ticket says not to change tests, so the originals were restored for grading.</p>}
+      {r.problem && <div role="note" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm" data-testid="ai-problem"><p className="font-medium">{r.problem.kind === "compile" ? "Your code didn't compile, so every test counted as failed." : r.problem.kind === "killed" ? "The test process was stopped at the time limit." : "The test process crashed before reporting results."}</p><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-xs">{r.problem.message}</pre></div>}
+      {r.testsModified.length > 0 && <p role="note" className="text-sm text-warning">You edited {r.testsModified.join(", ")}. The ticket says not to change tests, so the originals (and the test runner) were restored for grading.</p>}
 
       <section aria-labelledby="h-bugs" className="space-y-2">
         <h2 id="h-bugs" className="text-lg font-medium">The planted regressions</h2>
@@ -48,7 +49,7 @@ export default async function AiRoundReport({ params }: { params: Promise<{ id: 
               {b.fixed ? <CheckCircle2 className="size-4 text-success" aria-label="Fixed" /> : <XCircle className="size-4 text-danger" aria-label="Not fixed" />}
               <span className="font-medium">{b.kind}</span>
               <span className="text-muted">— {b.symptom}</span>
-              <span className="ml-auto text-xs text-muted">{b.fixed ? (b.fixedAtMin != null ? `fixed by ${b.fixedAtMin} min` : "fixed") : "not fixed"}{b.hiddenStillFailing ? ` · ${b.hiddenStillFailing} related hidden check(s) still failing` : ""}</span>
+              <span className="ml-auto text-xs text-muted">{b.fixed ? (b.fixedAtMin != null ? `fixed by ${b.fixedAtMin} min` : "fixed") : "not fixed"}{b.hiddenStillFailing ? ` · ${b.hiddenStillFailing} related hidden check(s) still failing` : ""}{b.inTicket === false ? " · not in the ticket (README-only)" : ""}</span>
             </li>
           ))}
         </ul></Card>

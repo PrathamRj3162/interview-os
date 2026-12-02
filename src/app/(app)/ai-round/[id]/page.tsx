@@ -19,5 +19,5 @@ export default async function AiRoundPage({ params }: { params: Promise<{ id: st
   const view = packView(a.pack_slug);
   const pack = getPack(a.pack_slug);
   if (!view || !pack) notFound();
-  return <AiRoundWorkspace id={id} title={view.title} mode={a.mode} deadline={deadlineOf(a)} serverNow={requestNow()} original={view.files} files={{ ...view.files, ...a.files }} version={a.version} visibleTotal={pack.meta.visibleTests} hiddenTotal={pack.meta.hiddenTests} />;
+  return <AiRoundWorkspace id={id} title={view.title} stack={view.stack} mode={a.mode} deadline={deadlineOf(a)} serverNow={requestNow()} original={view.files} files={{ ...view.files, ...a.files }} version={a.version} visibleTotal={pack.meta.visibleTests} hiddenTotal={pack.meta.hiddenTests} />;
 }

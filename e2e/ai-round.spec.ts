@@ -14,6 +14,7 @@ const stamp = Date.now();
 const EMAIL = `interview-os-ai-${stamp}@example.com`;
 const PASSWORD = `Ai-pass-${stamp}`;
 const REF = fs.readFileSync(path.join(__dirname, "../challenges/bookshelf-flask/reference/app/routes.py"), "utf8");
+const NODE_REF = fs.readFileSync(path.join(__dirname, "../challenges/orders-node/reference/src/routes/orders.js"), "utf8");
 test.describe.configure({ mode: "serial" });
 test.skip(!!process.env.E2E_BASE_URL, "local test server only");
 test.setTimeout(6 * 60_000);
@@ -61,7 +62,7 @@ test("repo round: hint-only assistant, tests in the browser, official grade with
   await expect(asst.getByTestId("assistant-reply").nth(1)).toContainText("[could not verify location]", { timeout: 20_000 });
 
   // Read the tests, then fix routes.py and run the visible suite in the browser.
-  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "tests/test_visible.py" }).click();
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "tests/visible/test_visible.py" }).click();
   await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "app/routes.py" }).click();
   await setEditor(page, REF);
   await page.getByRole("button", { name: "Diff vs original" }).click();
@@ -80,6 +81,36 @@ test("repo round: hint-only assistant, tests in the browser, official grade with
   const { data } = await admin().from("ai_round_attempts").select("status, result").eq("id", id).single();
   expect(data!.status).toBe("completed");
   expect((data!.result as { official: boolean }).official).toBe(true);
+});
+
+test("repo round in Node (AI-OFF): stack picker, runs on the code judge, official grade", async ({ page }) => {
+  await login(page);
+  await page.goto("/ai-round");
+  await expect(page.getByTestId("stack-advice")).toContainText("Pick the stack you can debug without docs");
+  await expect(page.getByTestId("pack-wallet-java")).toContainText("Spring-shaped");
+  const card = page.getByTestId("pack-orders-node");
+  await card.getByLabel("AI-OFF").check();
+  await card.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/ai-round\/[0-9a-f-]{36}$/);
+  const id = page.url().split("/").pop()!;
+  await expect(page.getByTestId("ai-mode")).toHaveText("AI: OFF");
+  await expect(page.getByTestId("ai-stack")).toContainText("Node.js");
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "tests/visible/orders.test.js" }).click();
+  await page.getByRole("navigation", { name: "Files" }).getByRole("button", { name: "src/routes/orders.js" }).click();
+  await page.getByTestId("run-tests").click();
+  await expect(page.getByTestId("ai-run-summary")).toHaveText("0 of 7 visible tests passing", { timeout: 90_000 });
+  await setEditor(page, NODE_REF);
+  await page.waitForTimeout(8_500); // one judge run every 8 s
+  await page.getByTestId("run-tests").click();
+  await expect(page.getByTestId("ai-run-summary")).toHaveText("7 of 7 visible tests passing", { timeout: 90_000 });
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
+  await expect(page).toHaveURL(/\/report$/, { timeout: 120_000 });
+  await expect(page.getByTestId("ai-visible")).toHaveText("7/7");
+  await expect(page.getByTestId("ai-hidden")).toHaveText("56/56");
+  await expect(page.getByTestId("ai-report")).toContainText("not in the ticket (README-only)");
+  const { data } = await admin().from("ai_round_events").select("payload").eq("attempt_id", id).eq("type", "run_all");
+  expect((data ?? []).filter((e) => (e.payload as { server?: boolean }).server)).toHaveLength(2);
 });
 
 test("DSA with a copilot: a planted flaw you keep shows up in the report", async ({ page }) => {
