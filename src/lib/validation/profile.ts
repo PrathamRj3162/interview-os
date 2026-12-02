@@ -103,7 +103,11 @@ export function profileFromFormData(fd: FormData): unknown {
 
 export const credentialsSchema = z.object({
   email: z.email("Enter a valid email").max(254),
-  password: z.string().min(8, "Use at least 8 characters").max(72, "At most 72 characters"),
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters")
+    .max(72, "At most 72 characters")
+    .refine((p) => new TextEncoder().encode(p).length <= 72, "Too long: 72 bytes max (emoji and non-Latin letters count as several)"),
 });
 
 export const signupSchema = credentialsSchema.extend({
