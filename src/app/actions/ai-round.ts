@@ -39,7 +39,7 @@ export async function logAiEvents(id: string, events: unknown) {
   const a = await own(id);
   const parsed = eventSchema.safeParse(events);
   if (!a || !parsed.success || a.status !== "in_progress") return;
-  await logEvents(a, parsed.data.map((e) => ({ type: e.type, payload: JSON.parse(JSON.stringify(e.payload).slice(0, 20000) || "{}") })));
+  await logEvents(a, parsed.data.map((e) => ({ type: e.type, payload: JSON.stringify(e.payload).length <= 20000 ? e.payload : { truncated: true, keys: Object.keys(e.payload).slice(0, 20) } })));
 }
 
 /** Final submit: saves the files (if still open) and grades once on the judge; returns where to go. */

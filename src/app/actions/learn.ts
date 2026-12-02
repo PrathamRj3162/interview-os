@@ -74,7 +74,7 @@ export async function gradeQuiz(fd: FormData): Promise<void> {
   const topic = String(fd.get("topic") ?? "");
   if (!TOPIC_BY_SLUG[topic] || !(await loadGate()).visible(topicMeta(TOPIC_BY_SLUG[topic]))) redirect("/fundamentals");
   let ids: string[] = [];
-  try { ids = JSON.parse(String(fd.get("ids") ?? "[]")); } catch { /* fall through */ }
+  try { const j: unknown = JSON.parse(String(fd.get("ids") ?? "[]")); if (Array.isArray(j)) ids = j.filter((x): x is string => typeof x === "string").slice(0, 200); } catch { /* fall through */ }
   ids = [...new Set(ids)].filter((id) => QUESTION_BY_ID[id]?.topic === topic).slice(0, QUIZ_SIZE);
   if (!ids.length) redirect(`/fundamentals/${topic}`);
   const answers = ids.map((id) => {
