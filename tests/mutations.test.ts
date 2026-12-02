@@ -89,3 +89,11 @@ describe("bank growth, follow-ups and the 12-week path", () => {
     for (const w of weeks) for (const pt of w.patterns) for (const pre of PREREQS[pt]) expect(firstWeek(pre), `${pt} needs ${pre}`).toBeLessThanOrEqual(firstWeek(pt));
   });
 });
+
+describe("starter-code identifiers", () => {
+  it("no function or parameter name is a Java/C++/Python keyword (the Java compile check covers one problem per signature shape)", () => {
+    const kw = new Set("abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield and or not in is def lambda pass from with as global nonlocal del elif except raise auto delete friend inline mutable namespace operator register signed sizeof struct template typedef typename union unsigned using virtual".split(" "));
+    const bad = PROBLEMS.flatMap((p) => [p.fn, ...p.params.map((x) => x.name)].filter((n) => kw.has(n)).map((n) => `${p.slug}:${n}`));
+    expect(bad).toEqual([]);
+  });
+});

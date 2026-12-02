@@ -140,8 +140,11 @@ describe("language harnesses (local toolchains)", () => {
 
   it("Java starter code compiles for every signature", () => {
     if (!HAS.java) return;
-    for (const p of PROBLEMS) expect(judge("java", p.slug, starterCode(p, "java")).status, p.slug).not.toBe("compile_error");
-  }, 180_000); // javac × 59 takes ~45 s on CI
+    // Starter code depends only on the signature's types, so one problem per distinct shape covers every case.
+    const shapes = new Map<string, (typeof PROBLEMS)[number]>();
+    for (const p of PROBLEMS) { const k = `${p.params.map((x) => x.type).join(",")}->${p.returns}`; if (!shapes.has(k)) shapes.set(k, p); }
+    for (const p of shapes.values()) expect(judge("java", p.slug, starterCode(p, "java")).status, p.slug).not.toBe("compile_error");
+  }, 300_000);
 
   it("Python and JS starter code run (and simply fail)", () => {
     for (const lang of ["python", "javascript"] as const) {
