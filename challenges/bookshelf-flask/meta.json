@@ -1,0 +1,20 @@
+{
+  "slug": "bookshelf-flask",
+  "title": "Bookshelf API: fix the regressions",
+  "stack": "python-flask",
+  "format": "amazon-oa-repo-bugfix",
+  "minutes": 60,
+  "visibleTests": 7,
+  "hiddenTests": 43,
+  "scoring": { "visibleWeight": 0.6, "hiddenWeight": 0.3, "processWeight": 0.1, "partialCredit": true },
+  "bugs": [
+    {"id":"validation-500","kind":"missing validation -> 500 instead of 400","minutesTarget":8},
+    {"id":"no-404","kind":"missing existence check","minutesTarget":5},
+    {"id":"not-saved","kind":"change made on a copy, never saved","minutesTarget":8},
+    {"id":"isbn-normalise","kind":"duplicate check compares raw strings","minutesTarget":8},
+    {"id":"search-sort","kind":"case-sensitive search","minutesTarget":5},
+    {"id":"sort-direction","kind":"wrong sort order","minutesTarget":5},
+    {"id":"wrong-route","kind":"route on wrong path","minutesTarget":4}
+  ],
+  "gate": "python verify_matrix.py must print ALL GOOD before a challenge ships"
+}
