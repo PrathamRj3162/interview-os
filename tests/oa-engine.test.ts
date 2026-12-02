@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { OA_PRESETS, NQT_STYLE_PATTERN, getPreset } from "@/lib/oa/presets";
+import { OA_PRESETS as BASE_PRESETS, MORE_OA_PRESETS, NQT_STYLE_PATTERN, getPreset, presetList } from "@/lib/oa/presets";
+const OA_PRESETS = [...BASE_PRESETS, ...MORE_OA_PRESETS];
 import { buildPlan, clientMcq, deadlineOf, gradeCoding, gradeMcq, mcqItems, overallPct, weakAreas } from "@/lib/oa/engine";
 import { cleanMcq } from "@/lib/oa/server";
 import { WORK_STYLE, LPS } from "@/lib/oa/workstyle";
@@ -8,7 +9,10 @@ import { OA_PROBLEMS } from "@/lib/dsa/extra/oa";
 
 describe("OA presets", () => {
   it("are labelled as style practice, with a review month, sane timers and no negative marking", () => {
-    expect(OA_PRESETS.map((p) => p.slug).sort()).toEqual(["amazon-style", "coding-oa", "flipkart-style", "goldman-style", "nqt-style", "services-style", "swiggy-style", "uber-style"]);
+    expect(BASE_PRESETS.map((p) => p.slug).sort()).toEqual(["amazon-style", "coding-oa", "flipkart-style", "goldman-style", "nqt-style", "services-style", "swiggy-style", "uber-style"]);
+    expect(MORE_OA_PRESETS).toHaveLength(20);
+    expect(new Set(presetList().map((p) => p.slug)).size).toBe(28);
+    for (const p of MORE_OA_PRESETS) { expect(p.slug).toMatch(/-style$/); expect(p.group).toMatch(/^(product|finance)$/); expect(p.blurb.length).toBeGreaterThan(40); }
     for (const p of OA_PRESETS) {
       expect(p.name).toMatch(/style|^Coding OA$/i);
       expect(p.lastReviewed).toMatch(/^\d{4}-\d{2}$/);
