@@ -13,6 +13,8 @@ import { InterviewerAvatar } from "./avatar";
 import { VoiceSettingsDialog, LevelMeter } from "@/components/voice/voice-ui";
 import { useDsaWorkspace, type DsaInit, type DsaWorkspace } from "@/components/dsa/use-dsa-workspace";
 import { ProblemPanel, EditorPanel, PhaseStepper, SplitPanes } from "@/components/dsa/panels";
+import { TestWritingPanel } from "@/components/dsa/test-writing-panel";
+import type { Problem } from "@/lib/dsa/types";
 import type { Phase } from "@/lib/dsa/phases";
 import { boardText, type BoardElement } from "@/lib/interview/board";
 import { DESIGN_PHASES, DESIGN_PHASE_LABELS, type DesignPhase } from "@/lib/interview/design-phases";
@@ -42,12 +44,19 @@ export type RoomProps = {
   mc?: McInit;
   /** System design (HLD) round: the server-driven phase, shown as a stepper. */
   designPhase?: string | null;
+  /** Two-problem round: which problem is on screen. */
+  pair?: { index: number };
+  /** Debugging round: the planted bugs are in JavaScript, so the language can't change. */
+  lockLanguage?: boolean;
+  /** Write-the-tests round. */
+  tw?: { problem: Problem; source: string; tests: string };
 };
 
 type Net = "idle" | "thinking" | "error";
 
 export function InterviewRoom(p: RoomProps) {
-  return p.dsa ? <DsaRoom {...p} dsa={p.dsa} /> : <RoomCore {...p} />;
+  // Keyed by problem: moving on in a two-problem round remounts the workspace with the new problem.
+  return p.dsa ? <DsaRoom key={p.dsa.problem.slug} {...p} dsa={p.dsa} /> : <RoomCore {...p} />;
 }
 
 function DsaRoom(p: RoomProps & { dsa: DsaInit }) {
@@ -57,6 +66,7 @@ function DsaRoom(p: RoomProps & { dsa: DsaInit }) {
 
 function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
   const router = useRouter();
+  const [switching, setSwitching] = useState(false);
   const wsRef = useRef(ws);
   useEffect(() => { wsRef.current = ws; });
   const [turns, setTurns] = useState<Turn[]>(p.initialTurns);
@@ -557,10 +567,25 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
     return (
       <div className="flex h-[calc(100dvh-8rem)] min-h-[36rem] flex-col gap-3 lg:h-[calc(100dvh-4rem)]">
         {headerEl}
+        {p.pair && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm" data-testid="pair-bar">
+            <span className="font-medium">Problem {p.pair.index + 1} of 2</span>
+            <span className="text-xs text-muted">{p.pair.index === 0 ? "Move on when you're done or at about half time — you can't come back." : "Second problem. Your first problem's code and submissions are saved."}</span>
+            {p.pair.index === 0 && (
+              <Button size="sm" className="ml-auto" disabled={switching || net === "thinking"} onClick={async () => {
+                setSwitching(true);
+                if (sendingRef.current) await sendingRef.current.catch(() => {});
+                await ws.flush(true);
+                const r = await fetch(`/api/interview/${p.id}/switch`, { method: "POST" }).catch(() => null);
+                if (r?.ok) router.refresh(); else setSwitching(false);
+              }}>{switching ? "Moving on…" : "Next problem →"}</Button>
+            )}
+          </div>
+        )}
         <PhaseStepper phase={ws.phase} />
         <SplitPanes panes={[
           { id: "problem", label: "Problem", node: <ProblemPanel problem={ws.problem} /> },
-          { id: "code", label: "Code", node: <EditorPanel ws={ws} disabled={paused} /> },
+          { id: "code", label: "Code", node: <EditorPanel ws={ws} disabled={paused} lockLanguage={p.lockLanguage} /> },
           { id: "chat", label: "Interviewer", node: (
             <div className="flex h-full min-h-0 flex-col gap-3">
               {transcriptEl}
@@ -579,8 +604,9 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
     <div className="flex h-[calc(100dvh-8rem)] min-h-[32rem] flex-col gap-3 lg:h-[calc(100dvh-4rem)]">
       {headerEl}
       {isDesign && <DesignStepper phase={designPhase} />}
-      <div className={cn("grid min-h-0 flex-1 gap-3", p.board || p.mc ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : showCode && "lg:grid-cols-2")}>
+      <div className={cn("grid min-h-0 flex-1 gap-3", p.board || p.mc || p.tw ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : showCode && "lg:grid-cols-2")}>
         {transcriptEl}
+        {p.tw && <TestWritingPanel interviewId={p.id} problem={p.tw.problem} source={p.tw.source} initialTests={p.tw.tests} disabled={paused} />}
         {p.mc && <McWorkspace interviewId={p.id} init={p.mc} registerFlush={registerMcFlush} />}
         {p.board && (
           <div className="flex min-h-0 flex-col gap-2">

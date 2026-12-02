@@ -8,7 +8,7 @@ import { fundamentalsPromptFor } from "@/lib/learn/lessons/server";
 import { advanceMc, filesAsText, mcContextFor, type McWorkspace } from "@/lib/mc/server";
 import { describeFacts, staticFacts } from "@/lib/mc/analysis";
 import { MC_LANG_LABEL } from "@/lib/mc/types";
-import { loadInterview, loadTurns, loadCandidateContext, loadStories, minutesLeft } from "@/lib/interview/server";
+import { loadInterview, loadTurns, loadCandidateContext, loadStories, minutesLeft, roundNoteFor } from "@/lib/interview/server";
 import { PERSONAS, CHARACTERS, type PersonaId } from "@/lib/interview/config";
 import { PHASES, PHASE_GOALS, PHASE_LABELS, nextPhase, codeLinesBeyondStarter, lineDiff, type Phase } from "@/lib/dsa/phases";
 import { DESIGN_PHASES, DESIGN_PHASE_GOALS, DESIGN_PHASE_LABELS, asDesignPhase, nextDesignPhase, pickCurveball, type DesignPhase } from "@/lib/interview/design-phases";
@@ -108,10 +108,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   if (dsa && body.action === "start") {
     const name = (await loadCandidateContext(supabase, user.id, null)).name?.split(" ")[0];
-    const opening = `Hi${name ? ` ${name}` : ""}, I'm ${CHARACTERS[iv.persona as PersonaId]?.first ?? "your interviewer"}${PERSONAS[iv.persona] ? `, your ${PERSONAS[iv.persona].name}` : ""} today. We'll work through one problem: "${dsa.problem.title}". It's on your screen now. Take a minute to read it, then tell me in your own words what it's asking, and ask anything you'd like clarified. Please think out loud as you go — you can run your code against the examples whenever you like.`;
+    const opening = `Hi${name ? ` ${name}` : ""}, I'm ${CHARACTERS[iv.persona as PersonaId]?.first ?? "your interviewer"}${PERSONAS[iv.persona] ? `, your ${PERSONAS[iv.persona].name}` : ""} today. ${iv.kind === "debugging"
+      ? `The code for "${dsa.problem.title}" is on your screen, and it has ${((iv.format as { bugs?: string[] } | null)?.bugs?.length) ?? 2} bugs planted in it. Find and fix them, and tell me what each bug was and why it broke the output. Run the examples whenever you like, and think out loud.`
+      : iv.kind === "dsa_pair"
+        ? `This is a two-problem round. The first problem, "${dsa.problem.title}", is on your screen. Read it and tell me in your own words what it's asking. Keep an eye on the time — press "Next problem" when you're ready to move on, and you can't come back.`
+        : `We'll work through one problem: "${dsa.problem.title}". It's on your screen now. Take a minute to read it, then tell me in your own words what it's asking, and ask anything you'd like clarified. Please think out loud as you go — you can run your code against the examples whenever you like.`}`;
     const ins = await writeTurn("interviewer", opening);
     if (ins.error) return NextResponse.json({ error: "Could not start the interview." }, { status: 500 });
-    return NextResponse.json({ turns: [ins.data], phase: "intro" });
+    return NextResponse.json({ turns: [ins.data], phase: iv.kind === "debugging" ? "code" : "intro" });
   }
   if (dsa && body.action === "hint") {
     const used = events.filter((e) => e.type === "hint").length;
@@ -140,7 +144,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const isDuplicate = body.action === "answer" && turns.at(-1)?.role === "candidate" && turns.at(-1)?.content === body.content;
   const [quotaError, ctx, candIns] = await Promise.all([
     assertQuota(supabase, user.id).then(() => null, (e: unknown) => e as Error),
-    body.action === "hint" ? Promise.resolve(null) : Promise.all([loadCandidateContext(supabase, user.id, iv.resume_id, iv.project_id ?? null), loadStories(supabase, user.id, iv.kind, iv.story_id ?? null)]).then(([c, st]) => ({ ...c, ...st })),
+    body.action === "hint" ? Promise.resolve(null) : Promise.all([loadCandidateContext(supabase, user.id, iv.resume_id, iv.project_id ?? null), loadStories(supabase, user.id, iv.kind, iv.story_id ?? null)]).then(([c, st]) => ({ ...c, ...st, roundNote: roundNoteFor(iv) })),
     body.action === "answer" && !isDuplicate ? writeTurn("candidate", body.content, body.code ?? null, BOARD_KINDS.has(iv.kind) ? body.board?.trim() || null : null) : Promise.resolve(null),
     dsa && ws && typeof code === "string" ? saveWorkspace(supabase, id, ws) : Promise.resolve(),
     body.action === "answer" && body.pasted && body.pasted >= 80 ? logEvent(supabase, id, user.id, "paste", { chars: body.pasted, where: "answer", answerChars: body.content.length }) : Promise.resolve(),

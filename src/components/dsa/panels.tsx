@@ -115,14 +115,14 @@ function Results({ ws }: { ws: DsaWorkspace }) {
   );
 }
 
-export function EditorPanel({ ws, disabled, exam }: { ws: DsaWorkspace; disabled?: boolean; exam?: boolean }) {
+export function EditorPanel({ ws, disabled, exam, lockLanguage }: { ws: DsaWorkspace; disabled?: boolean; exam?: boolean; lockLanguage?: boolean }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const remoteRun = ws.language === "cpp" || ws.language === "java";
   return (
     <section aria-label="Code editor" className="flex h-full min-h-0 flex-col rounded-xl border border-border bg-surface">
       <div className="flex items-center gap-1.5 border-b border-border px-3 py-2">
         <label htmlFor="dsa-lang" className="sr-only">Language</label>
-        <Select id="dsa-lang" value={ws.language} onChange={(e) => ws.switchLanguage(e.target.value as Lang)} className="h-8 w-auto py-0 text-xs" disabled={Boolean(ws.busy)}>
+        <Select id="dsa-lang" value={ws.language} onChange={(e) => ws.switchLanguage(e.target.value as Lang)} className="h-8 w-auto py-0 text-xs" disabled={Boolean(ws.busy) || lockLanguage} title={lockLanguage ? "This round is in JavaScript" : undefined}>
           {LANGS.map((l) => <option key={l} value={l}>{LANG_LABELS[l]}</option>)}
         </Select>
         <Button size="sm" variant="ghost" onClick={() => setConfirmReset(true)} disabled={Boolean(ws.busy)} aria-label="Reset to starter code" title="Reset to starter code"><RotateCcw className="size-3.5" aria-hidden /><span className="hidden 2xl:inline">Reset</span></Button>

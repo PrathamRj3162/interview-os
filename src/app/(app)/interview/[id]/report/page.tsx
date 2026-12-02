@@ -7,7 +7,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
 import { loadInterview } from "@/lib/interview/server";
 import { KINDS, PERSONAS } from "@/lib/interview/config";
-import type { DsaReport, DesignReport, McReport, FundamentalsReport } from "@/lib/interview/engine";
+import type { DsaReport, DesignReport, McReport, FundamentalsReport, DebugReport, TwReport, PairReport } from "@/lib/interview/engine";
 import { existingLinesChanged } from "@/lib/mc/scoring";
 import { toView, type ViewReport, type ViewCategory } from "@/lib/interview/report-view";
 import { fmtClock, type CodeNote, type NoteKind } from "@/lib/interview/metrics";
@@ -132,6 +132,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       {r.design && <DesignSection d={r.design} />}
       {r.mc && <McSection m={r.mc} />}
       {r.fundamentals && <FundamentalsSection f={r.fundamentals} />}
+      {r.pair && <PairSection p={r.pair} />}
+      {r.debug && <DebugSection d={r.debug} />}
+      {r.tw && <TwSection t={r.tw} />}
       {!r.dsa && !r.mc && r.code && (
         <section aria-labelledby="code-h" className="space-y-3">
           <h2 id="code-h" className="text-lg font-medium">Your final code</h2>
@@ -550,6 +553,71 @@ function FundamentalsSection({ f }: { f: FundamentalsReport }) {
           </Card>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Two-problem round: time split (server timestamps) and each problem's result. */
+function PairSection({ p }: { p: PairReport }) {
+  const total = Math.max(1, p.problems.reduce((a, x) => a + x.minutes, 0));
+  return (
+    <section aria-labelledby="pair-h" className="space-y-3" data-testid="pair-report">
+      <h2 id="pair-h" className="text-lg font-medium">Time split</h2>
+      <Card className="space-y-3 p-4 text-sm">
+        <div className="flex h-3 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+          {p.problems.map((x, i) => <span key={x.slug} className={i === 0 ? "bg-accent" : "bg-primary"} style={{ width: `${(100 * x.minutes) / total}%` }} />)}
+        </div>
+        <ul className="space-y-1.5">
+          {p.problems.map((x, i) => (
+            <li key={x.slug} className="flex flex-wrap items-center gap-2" data-testid="pair-problem">
+              <span className="font-medium">Problem {i + 1}: {x.title}</span>
+              <Badge>{x.difficulty}</Badge>
+              <span className="font-mono tabular-nums" data-testid="pair-minutes">{x.minutes} min</span>
+              <span className="text-muted">· {x.best ? `${x.best.status.replace("_", " ")}, ${x.best.passed}/${x.best.total} tests` : i === 1 && p.switchedAtMin == null ? "never reached" : "never submitted"}</span>
+              {x.phasesReached.length > 0 && <span className="text-xs text-muted">· {x.phasesReached.join(" → ")}</span>}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">{p.switchedAtMin == null ? "You stayed on the first problem the whole time." : `You moved on at ${p.switchedAtMin} min.`} Measured from the server&apos;s clock, not estimated.</p>
+      </Card>
+    </section>
+  );
+}
+
+/** Debugging round: each planted bug — fixed (tests) and explained (your words, verified). */
+function DebugSection({ d }: { d: DebugReport }) {
+  return (
+    <section aria-labelledby="dbg-h" className="space-y-3" data-testid="debug-report">
+      <h2 id="dbg-h" className="text-lg font-medium">Planted bugs</h2>
+      <Card className="space-y-2 p-4 text-sm">
+        <p><span className="font-mono text-2xl tabular-nums" data-testid="debug-fixed">{d.fixed}/{d.bugs.length}</span> <span className="text-muted">fixed · {d.explained}/{d.bugs.length} explained{d.finalTests ? ` · final submission ${d.finalTests.passed}/${d.finalTests.total} tests` : " · no submission"}</span></p>
+        <ul className="space-y-2">
+          {d.bugs.map((b) => (
+            <li key={b.id} className="rounded-md border border-border p-2">
+              <p className="flex flex-wrap items-center gap-2"><Badge tone={b.fixed ? "success" : "danger"}>{b.fixed ? "Fixed" : "Not fixed"}</Badge><Badge tone={b.explained ? "success" : "neutral"}>{b.explained ? "Explained" : "Not explained"}</Badge><span className="font-medium">{b.kind}</span></p>
+              <p className="mt-1 text-muted">{b.explain}</p>
+              {b.quote && <p className="text-xs italic text-muted">&ldquo;{b.quote}&rdquo;</p>}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">A bug counts as fixed when every test that bug breaks passes in your final submission; as explained only when your own words describe it (quote checked).</p>
+      </Card>
+    </section>
+  );
+}
+
+/** Write-the-tests round: which planted bugs your tests caught. */
+function TwSection({ t }: { t: TwReport }) {
+  return (
+    <section aria-labelledby="tw-h" className="space-y-3" data-testid="tw-report">
+      <h2 id="tw-h" className="text-lg font-medium">Bug-catching power</h2>
+      <Card className="space-y-2 p-4 text-sm">
+        <p><span className="font-mono text-2xl tabular-nums" data-testid="tw-caught">{t.caught}/{t.total}</span> <span className="text-muted">planted bugs caught by your {t.valid} valid test{t.valid === 1 ? "" : "s"}{t.invalid ? ` (${t.invalid} invalid line${t.invalid === 1 ? "" : "s"} ignored)` : ""}.</span></p>
+        <ul className="space-y-1">
+          {t.mutants.map((m) => <li key={m.id} className="flex gap-2"><Badge tone={m.caught ? "success" : "danger"}>{m.caught ? "Caught" : "Missed"}</Badge><span><span className="font-medium">{m.label}:</span> <span className="text-muted">{m.explain}</span></span></li>)}
+        </ul>
+        <p className="text-xs text-muted">Each planted bug is a small change to a correct solution. A test catches it when the buggy version gives a different answer from your expected output.</p>
+      </Card>
     </section>
   );
 }

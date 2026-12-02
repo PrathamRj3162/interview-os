@@ -40,6 +40,8 @@ export function summariseOutcome(o: RunOutcome, kind: "run" | "submit", language
   return {
     kind, language, runner: o.runner, status: o.status, passed: o.passed, total: o.total, timeMs: o.timeMs,
     ...(o.compileOutput ? { compileOutput: o.compileOutput.slice(0, 600) } : {}),
+    // Submissions keep a per-test pass/fail string (in test order) so debugging rounds can tell which bug was fixed.
+    ...(kind === "submit" ? { verdicts: o.tests.map((t) => (t.verdict === "pass" ? "1" : "0")).join("") } : {}),
     ...(firstBad ? { firstFailure: { input: firstBad.input?.slice(0, 300), expected: firstBad.expected?.slice(0, 200), actual: (firstBad.actual ?? firstBad.error)?.slice(0, 200), hidden: firstBad.hidden } } : {}),
   };
 }

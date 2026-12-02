@@ -20,6 +20,9 @@ import { PHASE_LABELS, type Phase } from "@/lib/dsa/phases";
 import { STRESS } from "@/lib/dsa/stress";
 import { PROBLEMS } from "@/lib/dsa/bank";
 import type { Problem } from "@/lib/dsa/types";
+import { MUTATION_BY_SLUG, MUTANT_KIND_LABEL, applyMutants } from "@/lib/dsa/mutations";
+import { plainTests, runOwn } from "@/lib/dsa/mutation-run";
+import { scoreTests } from "@/lib/dsa/test-writing";
 
 const DIFF_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
@@ -91,7 +94,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (dsa) {
       const [events, subs, solved] = await Promise.all([
         loadEvents(supabase, id),
-        supabase.from("submissions").select("status, passed, total, language, created_at").eq("interview_id", id).order("created_at"),
+        supabase.from("submissions").select("problem_slug, status, passed, total, language, created_at, results").eq("interview_id", id).order("created_at"),
         supabase.from("submissions").select("problem_slug").eq("status", "accepted").limit(1000),
       ]);
       const ws = iv.workspace as Workspace | null;
@@ -99,7 +102,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       dsaReport = {
         problem: { slug: dsa.problem.slug, title: dsa.problem.title, difficulty: dsa.problem.difficulty },
         language: ws?.language ?? iv.language ?? "python", finalCode: (ws?.code ?? "").slice(0, 20000),
-        submissions: (subs.data ?? []).map((s) => ({ status: s.status, passed: s.passed, total: s.total, language: s.language, at: s.created_at })),
+        // A two-problem round reports the current problem here; both problems appear in the pair section.
+        submissions: (subs.data ?? []).filter((s) => iv.kind !== "dsa_pair" || s.problem_slug === dsa.problem.slug).map((s) => ({ status: s.status, passed: s.passed, total: s.total, language: s.language, at: s.created_at })),
         browserRuns: events.filter((e) => e.type === "run" && e.payload.runner === "browser").length,
         judgeRuns: events.filter((e) => e.type === "run" && e.payload.runner === "judge0").length,
         hintsUsed: events.filter((e) => e.type === "hint").length,
@@ -127,6 +131,63 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         `Phases reached: ${dsaReport.phasesReached.join(" → ")}.`,
         ctx.metrics.coding ? `Timeline: first run at ${ctx.metrics.coding.firstRunMin ?? "—"} min, first submit at ${ctx.metrics.coding.firstSubmitMin ?? "—"} min, accepted at ${ctx.metrics.coding.acceptedMin ?? "never"} min.` : "",
       ].filter(Boolean).join("\n");
+    }
+    ctx.formats = {};
+    const fmt = iv.format as { type?: string; slugs?: string[]; switchedAt?: string | null; slug?: string; bugs?: string[] } | null;
+    // Two-problem round: time split from the server's switch timestamp; each problem's best submission from the judge.
+    if (iv.kind === "dsa_pair" && fmt?.type === "pair" && fmt.slugs?.length === 2) {
+      const events = await loadEvents(supabase, id);
+      const subsAll = (await supabase.from("submissions").select("problem_slug, status, passed, total").eq("interview_id", id)).data ?? [];
+      const start = new Date(iv.started_at).getTime(), end = new Date(endedAt).getTime();
+      const sw = fmt.switchedAt ? new Date(fmt.switchedAt).getTime() : null;
+      const bestOf = (slug: string) => {
+        const xs = subsAll.filter((s) => s.problem_slug === slug);
+        return xs.find((s) => s.status === "accepted") ?? xs.sort((a, b) => b.passed / Math.max(1, b.total) - a.passed / Math.max(1, a.total))[0] ?? null;
+      };
+      const phaseSplit = (from: number, to: number) => [...new Set(["intro", ...events.filter((e) => e.type === "phase" && new Date(e.created_at).getTime() >= from && new Date(e.created_at).getTime() <= to).map((e) => String(e.payload.to))])].map((ph) => PHASE_LABELS[ph as Phase] ?? ph);
+      const problems = fmt.slugs.map((slug, i) => {
+        const pr = PROBLEMS.find((x) => x.slug === slug);
+        const from = i === 0 ? start : sw ?? end, to = i === 0 ? sw ?? end : end;
+        const b = bestOf(slug);
+        return { slug, title: pr?.title ?? slug, difficulty: pr?.difficulty ?? "medium", minutes: i === 1 && !sw ? 0 : Math.max(0, Math.round((to - from) / 60000)), best: b ? { status: b.status, passed: b.passed, total: b.total } : null, phasesReached: i === 1 && !sw ? [] : phaseSplit(from, to) };
+      });
+      ctx.formats.pair = { switchedAtMin: sw ? Math.round((sw - start) / 60000) : null, problems };
+      // Coding facts for the verdict cover BOTH problems: working code means each best submission passed its regular tests.
+      const bests = problems.map((x) => x.best);
+      ctx.coding = {
+        best: bests.some(Boolean) ? { status: bests.every((b) => b?.status === "accepted") ? "accepted" : "wrong_answer", passed: bests.reduce((a, b) => a + (b?.passed ?? 0), 0), total: bests.reduce((a, b) => a + (b?.total ?? 1), 0), regularAllPassed: problems.every((x) => x.best && x.best.passed >= x.best.total - (STRESS[x.slug] ? 1 : 0)) } : null,
+        examplesPassed: events.some((e) => e.type === "run" && e.payload.status === "accepted"),
+      };
+      facts = [facts ?? "", `Two-problem round. Time split: problem 1 ${problems[0].minutes} min, problem 2 ${problems[1].minutes} min${sw ? "" : " (never reached)"}.`, ...problems.map((x, i) => `Problem ${i + 1} (${x.title}, ${x.difficulty}): ${x.best ? `best submission ${x.best.status}, ${x.best.passed}/${x.best.total}` : "never submitted"}.`)].filter(Boolean).join("\n");
+    }
+    // Debugging round: a bug is fixed when every test it alone breaks passes in the final submission (judge results);
+    // explanations are graded as key points with verified quotes.
+    if (iv.kind === "debugging" && fmt?.type === "debugging" && fmt.slug && MUTATION_BY_SLUG[fmt.slug]) {
+      const mp = MUTATION_BY_SLUG[fmt.slug];
+      const bugs = (fmt.bugs ?? []).map((b) => mp.mutants.find((x) => x.id === b)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+      const t = plainTests(fmt.slug)!;
+      const last = ((await supabase.from("submissions").select("passed, total, results").eq("interview_id", id).order("created_at", { ascending: false }).limit(1)).data ?? [])[0];
+      const verdicts = String((last?.results as { verdicts?: string } | null)?.verdicts ?? "");
+      const bugRows = bugs.map((b) => {
+        const breaks = runOwn(t.problem, applyMutants(mp.source, [b]), t.tests).map((ok, i) => (ok ? -1 : i)).filter((i) => i >= 0);
+        return { id: b.id, kind: MUTANT_KIND_LABEL[b.kind], explain: b.explain, fixed: Boolean(verdicts) && breaks.every((i) => verdicts[i] === "1"), explained: false };
+      });
+      const fixedN = bugRows.filter((b) => b.fixed).length;
+      ctx.formats.debug = { problem: { slug: t.problem.slug, title: t.problem.title }, bugs: bugRows, fixed: fixedN, explained: 0, finalTests: last ? { passed: last.passed, total: last.total } : null };
+      ctx.fundamentals = { items: [{ id: "debug-1", q: "What was each planted bug, and why did it produce the wrong output?", keyPoints: bugs.map((b, i) => ({ id: `k${i + 1}`, point: `${MUTANT_KIND_LABEL[b.kind]}: ${b.explain}` })) }] };
+      const sc = bugs.length ? 1 + Math.round((3 * fixedN) / bugs.length) : 1;
+      ctx.measured = { fixes: { score: sc, evidence: last ? `${fixedN} of ${bugs.length} planted bugs fixed (tests each bug breaks pass in the final submission; ${last.passed}/${last.total} tests overall).` : `No submission, so no fix could be verified (0 of ${bugs.length}).` } };
+    }
+    // Write-the-tests round: score = planted bugs caught by the candidate's valid tests (computed on our code only).
+    if (iv.kind === "test_writing" && fmt?.slug) {
+      const pr = PROBLEMS.find((x) => x.slug === fmt.slug);
+      if (pr) {
+        const r = scoreTests(pr, String((iv.workspace as { tests?: string } | null)?.tests ?? ""));
+        ctx.formats.tw = { problem: { slug: pr.slug, title: pr.title }, valid: r.valid, invalid: r.invalid, caught: r.caught, total: r.total, mutants: r.mutants.map(({ id, label, caught, explain }) => ({ id, label, caught, explain })) };
+        ctx.measured = { coverage: { score: 1 + Math.round((3 * r.caught) / Math.max(1, r.total)), evidence: `Your ${r.valid} valid test(s) caught ${r.caught} of ${r.total} planted bugs.` } };
+        ctx.coding = { best: r.valid ? { status: r.caught === r.total ? "accepted" : "wrong_answer", passed: r.caught, total: r.total, regularAllPassed: r.caught === r.total } : null, examplesPassed: r.valid > 0 };
+        facts = [`Write-the-tests round for "${pr.title}": ${r.valid} valid test(s), ${r.invalid} invalid; caught ${r.caught}/${r.total} planted bugs.`, `Tests written:\n${String((iv.workspace as { tests?: string } | null)?.tests ?? "").slice(0, 3000)}`].join("\n");
+      }
     }
     if (iv.kind === "hld") {
       const phaseEvents = (await loadEvents(supabase, id)).filter((e) => e.type === "phase");

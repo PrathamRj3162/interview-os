@@ -238,6 +238,49 @@ export const ANCHORS: Record<string, Anchors> = {
     "Concrete examples that show the values in action.",
     "Several concrete examples showing the values, including trade-offs between them.",
   ],
+  // DSA formats
+  testing: [
+    "Never re-ran tests after changing code.",
+    "Re-ran tests occasionally; regressions slipped through.",
+    "Re-ran tests after each fix and checked an edge case.",
+    "Verified every fix with targeted tests, including the inputs that triggered the bug.",
+  ],
+  pacing: [
+    "Spent almost all the time on one problem and never reached the other.",
+    "Reached the second problem late, with little time to make progress.",
+    "Split the time sensibly and made real progress on both.",
+    "Paced both problems well, moving on at the right moment with time to verify.",
+  ],
+  diagnosis: [
+    "Changed code at random without reproducing the failure.",
+    "Found some bugs, mostly by trial and error.",
+    "Reproduced failures and isolated each bug with a clear hypothesis.",
+    "Systematic: reproduced, isolated and confirmed each bug quickly, reading failing cases precisely.",
+  ],
+  fixes: [
+    "No planted bug was fixed.",
+    "Some bugs fixed, or fixes broke other behaviour.",
+    "Most planted bugs fixed without regressions.",
+    "Every planted bug fixed cleanly, with no regressions.",
+  ],
+  explanation: [
+    "Could not say what was wrong.",
+    "Vague explanations ('it was off').",
+    "Explained each bug and why it produced the wrong output.",
+    "Precise explanations, including which inputs trigger each bug.",
+  ],
+  coverage: [
+    "Tests catch almost no realistic bugs.",
+    "Tests catch some bugs but miss common classes.",
+    "Tests catch most realistic bugs.",
+    "Tests catch nearly every planted bug with few, targeted cases.",
+  ],
+  strategy: [
+    "No reasoning behind the tests.",
+    "Some reasoning, mostly happy-path cases.",
+    "Clear reasoning about what each test targets.",
+    "Systematic partitioning (empty, single, boundaries, duplicates, extremes) with clear reasons.",
+  ],
   // Full / company loops
   problem_solving: [
     "No structured approach to technical problems.",
@@ -441,6 +484,9 @@ export const CORE: Record<KindId, string[]> = {
   bar_raiser: ["specificity", "ownership"],
   hiring_manager: ["depth", "product_thinking"],
   values: ["values_alignment", "specificity"],
+  dsa_pair: ["approach", "correctness"],
+  debugging: ["diagnosis", "fixes"],
+  test_writing: ["coverage", "edge_cases"],
 };
 
 export const isCore = (kind: KindId, id: string) => (CORE[kind] ?? []).includes(id);

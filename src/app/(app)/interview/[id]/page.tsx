@@ -8,6 +8,8 @@ import { KINDS, PERSONAS, CHARACTERS } from "@/lib/interview/config";
 import { dsaContextFor, loadEvents, asPhase, initialWorkspace, type Workspace } from "@/lib/dsa/server";
 import { STRESS } from "@/lib/dsa/stress";
 import { sttAvailable } from "@/lib/voice/server";
+import { getProblem } from "@/lib/dsa/bank";
+import { MUTATION_BY_SLUG } from "@/lib/dsa/mutations";
 
 export const metadata: Metadata = { title: "Interview" };
 
@@ -33,10 +35,14 @@ export default async function InterviewRoomPage({ params }: { params: Promise<{ 
     phase: (iv.phase === "review" || iv.phase === "wrap" ? iv.phase : "build") as "build" | "review" | "wrap",
     revealed: Boolean(iv.mc_snapshot),
   } : undefined;
+  const fmt = iv.format as { type?: string; index?: number; slug?: string } | null | undefined;
+  const twProblem = iv.kind === "test_writing" && fmt?.slug ? getProblem(fmt.slug) : null;
+  const tw = twProblem && MUTATION_BY_SLUG[twProblem.slug] ? { problem: twProblem, source: MUTATION_BY_SLUG[twProblem.slug].source, tests: String((iv.workspace as { tests?: string } | null)?.tests ?? "") } : undefined;
+  const title = dsa ? `${iv.kind === "debugging" ? "Debugging round" : iv.kind === "dsa_pair" ? "Two-problem round" : "DSA round"} · ${dsa.problem.title}` : twProblem ? `Write the tests · ${twProblem.title}` : mcCtx ? `Machine coding · ${mcCtx.problem.title}` : KINDS[iv.kind]?.name ?? "Interview";
   return (
     <InterviewRoom
       id={id}
-      title={dsa ? `DSA round · ${dsa.problem.title}` : mcCtx ? `Machine coding · ${mcCtx.problem.title}` : KINDS[iv.kind]?.name ?? "Interview"}
+      title={title}
       personaName={PERSONAS[iv.persona] ? `${CHARACTERS[iv.persona].first} · ${PERSONAS[iv.persona].name}` : "Interviewer"}
       personaId={iv.persona}
       mode={iv.mode}
@@ -48,6 +54,9 @@ export default async function InterviewRoomPage({ params }: { params: Promise<{ 
       initialTurns={turns.map((t) => ({ id: t.id, role: t.role, content: t.content, code: t.code, board: t.board }))}
       dsa={dsaInit}
       mc={mcInit}
+      pair={iv.kind === "dsa_pair" ? { index: fmt?.index ?? 0 } : undefined}
+      lockLanguage={iv.kind === "debugging"}
+      tw={tw}
       designPhase={iv.kind === "hld" ? iv.phase ?? "requirements" : undefined}
       board={["hld", "lld"].includes(iv.kind) ? { initialElements: ((iv.workspace as { board?: { elements?: Record<string, unknown>[] } } | null)?.board?.elements) ?? [] } : undefined}
     />

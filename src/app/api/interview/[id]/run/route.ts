@@ -52,7 +52,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const events = await supabase.from("interview_events").select("type").eq("interview_id", id).eq("type", "hint");
     // Submissions feed XP and public stats, so only the server may insert them (migration 0005).
     const ins = await createAdminClient().from("submissions").insert({
-      user_id: user.id, interview_id: id, problem_slug: problem.slug, language, code,
+      // Debugging-round fixes are not solves of the bank problem (same rule as machine coding "mc:" prefix).
+      user_id: user.id, interview_id: id, problem_slug: iv.kind === "debugging" ? `dbg:${problem.slug}` : problem.slug, language, code,
       status: outcome.status, passed: outcome.passed, total: outcome.total, runtime_ms: outcome.timeMs,
       hints_used: Math.min(3, events.data?.length ?? 0),
       solve_seconds: Math.round((Date.now() - new Date(iv.started_at).getTime()) / 1000),

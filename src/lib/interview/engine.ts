@@ -100,6 +100,8 @@ export type CandidateContext = {
   stories?: { title: string; text: string }[];
   /** Bar raiser / values round about one story: the story in full. */
   focusStory?: { title: string; text: string };
+  /** DSA formats: facts about this round (problem 1 of 2, number of planted bugs, the problem to test). */
+  roundNote?: string;
 };
 
 const turnSchema = z.object({
@@ -171,6 +173,7 @@ function systemPrompt(iv: InterviewRow, ctx: CandidateContext, minutesLeft: numb
     `OUTPUT FORMAT (strict): first write exactly what you say to the candidate as plain spoken text — no JSON, no markdown, no labels. Then, on a final separate line, write ${META} followed by JSON: {"topic": short label of what this probes, "is_follow_up": boolean, ${dsa || design ? '"advance_phase": boolean, ' : ""}"should_end": boolean}.`,
   ];
   if (dsa) lines.push(dsaSection(iv, dsa));
+  if (ctx.roundNote) lines.push("", "ROUND FORMAT:", ctx.roundNote);
   if (design) lines.push(designSection(design));
   if (mc) lines.push(mcSection(mc));
   if (fund?.items.length) lines.push(fundamentalsSection(fund));
@@ -365,6 +368,10 @@ export type InterviewReport = {
   dsa?: DsaReport;
   /** CS fundamentals: key points covered per bank question (verified quotes). */
   fundamentals?: FundamentalsReport;
+  /** DSA formats. */
+  debug?: DebugReport;
+  tw?: TwReport;
+  pair?: PairReport;
   /** Machine coding round: tests, extensibility diff and static facts (all computed in code). */
   mc?: McReport;
   /** System design round v2: level, checklist coverage from verified evidence, red flags, curveball. */
@@ -412,7 +419,18 @@ export type McReport = {
 
 export type FundamentalsReport = { items: { id: string; q: string; asked: boolean; covered: { id: string; point: string; quote: string }[]; missed: { id: string; point: string }[] }[]; coverage: number | null; dropped: number };
 
+/** Debugging round: each planted bug, whether tests show it fixed and whether the candidate explained it (verified quote). */
+export type DebugReport = { problem: { slug: string; title: string }; bugs: { id: string; kind: string; explain: string; fixed: boolean; explained: boolean; quote?: string }[]; fixed: number; explained: number; finalTests: { passed: number; total: number } | null };
+/** Write-the-tests round: validity of the candidate's tests and which planted bugs they caught. */
+export type TwReport = { problem: { slug: string; title: string }; valid: number; invalid: number; caught: number; total: number; mutants: { id: string; label: string; caught: boolean; explain: string }[] };
+/** Two-problem round: time split and results per problem (from server timestamps and judge results). */
+export type PairReport = { switchedAtMin: number | null; problems: { slug: string; title: string; difficulty: string; minutes: number; best: { status: string; passed: number; total: number } | null; phasesReached: string[] }[] };
+
 export type EvaluationContext = {
+  /** Categories measured in code (debugging fixes, mutants caught): scored by the judge, not the AI. */
+  measured?: Record<string, { score: number; evidence: string }>;
+  /** DSA format reports, copied onto the final report. */
+  formats?: { debug?: DebugReport; tw?: TwReport; pair?: PairReport };
   /** CS fundamentals: the bank questions for this round (with key points). */
   fundamentals?: FundamentalsPrompt;
   /** Machine coding: scores measured in code, categories that don't apply, and the round facts for the report. */
@@ -542,7 +560,7 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
   const commsRule = "Communication: judge structure, relevance, clarity and conciseness only. Do NOT comment on accent, voice, personality, intelligence or honesty.";
   const noVerdict = "Do NOT give an overall verdict or hiring recommendation; the platform computes it from your category scores.";
   const checklist = isDesign ? ctx.design?.checklist ?? [] : [];
-  const fundItems = iv.kind === "fundamentals" ? ctx.fundamentals?.items ?? [] : [];
+  const fundItems = iv.kind === "fundamentals" || iv.kind === "debugging" ? ctx.fundamentals?.items ?? [] : [];
   const fundRules = fundItems.length ? [
     "keypoints: the round used the question bank below. For each question that was actually asked (by meaning), return {qid, covered:[{id, quote}]} where each covered key point has ONE short exact quote from the candidate's answers. Omit questions that weren't asked; never infer coverage.",
     ...fundItems.map((i) => `  - ${i.id}: ${i.q} — key points: ${i.keyPoints.map((k) => `${k.id}=${k.point}`).join("; ")}`),
@@ -596,7 +614,9 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     if (measured) {
       return { ...base, score: measured.score, anchor: measured.score ? anchors[measured.score - 1] : null, evidence: [{ text: measured.evidence, at: null }], source: "judge" as const };
     }
-    if (iv.kind === "dsa" && r.id === "correctness" && judged) {
+    const m2 = ctx.measured?.[r.id];
+    if (m2) return { ...base, score: m2.score, anchor: anchors[m2.score - 1], evidence: [{ text: m2.evidence, at: null }], source: "judge" as const };
+    if ((iv.kind === "dsa" || iv.kind === "dsa_pair") && r.id === "correctness" && judged) {
       return { ...base, score: judged.score, anchor: anchors[judged.score - 1], evidence: [{ text: judged.evidence, at: null }], source: "judge" as const };
     }
     const evidence: Evidence[] = [];
@@ -642,6 +662,14 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     dropped += fdropped;
   }
 
+  // Debugging: a bug counts as explained only with a verified quote of the candidate's own words (key point k<n> = bug n).
+  let debug: DebugReport | undefined;
+  if (ctx.formats?.debug) {
+    const covered = fundamentals?.items[0]?.covered ?? [];
+    const bugs = ctx.formats.debug.bugs.map((b, i) => { const c = covered.find((x) => x.id === `k${i + 1}`); return { ...b, explained: Boolean(c), ...(c ? { quote: c.quote } : {}) }; });
+    debug = { ...ctx.formats.debug, bugs, explained: bugs.filter((b) => b.explained).length };
+  }
+
   let design: DesignReport | undefined;
   if (isDesign) {
     const coverage = checklist.length ? scoreCoverage(checklist, data.coverage, candTurns, iv.started_at) : null;
@@ -678,6 +706,9 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     provider, model,
     ...(design ? { design, rubric: "hld-v2" as const } : {}),
     ...(ctx.mc ? { mc: ctx.mc.report } : {}),
-    ...(fundamentals ? { fundamentals } : {}),
+    ...(fundamentals && iv.kind === "fundamentals" ? { fundamentals } : {}),
+    ...(debug ? { debug } : {}),
+    ...(ctx.formats?.tw ? { tw: ctx.formats.tw } : {}),
+    ...(ctx.formats?.pair ? { pair: ctx.formats.pair } : {}),
   };
 }

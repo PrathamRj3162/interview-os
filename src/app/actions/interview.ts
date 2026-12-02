@@ -57,6 +57,7 @@ export async function createInterview(_: ActionState, fd: FormData): Promise<Act
     const { data } = await supabase.from("projects").select("id").eq("id", parsed.data.project_id).maybeSingle();
     if (!data) return { message: "That project wasn't found." };
   }
+  if (parsed.data.kind === "dsa_pair" && parsed.data.duration_min < 45) return { fieldErrors: { duration_min: "A two-problem round needs 45 or 60 minutes." }, message: "Please check the highlighted options." };
   if (parsed.data.kind === "values" && !parsed.data.company) return { fieldErrors: { company: "Pick the company whose values you want to practise." }, message: "Please check the highlighted options." };
   const { problem_slug: chosen, ...fields } = parsed.data;
   const row: Record<string, unknown> = { ...fields, user_id: user.id };

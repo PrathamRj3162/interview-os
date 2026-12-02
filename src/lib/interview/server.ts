@@ -2,15 +2,16 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { InterviewRow, CandidateContext } from "./engine";
 import { storyText } from "@/lib/behavioral/themes";
+import { getProblem } from "@/lib/dsa/bank";
 import type { Turn } from "./analysis";
 
 export async function loadInterview(supabase: SupabaseClient, id: string) {
   const { data } = await supabase
     .from("mock_interviews")
-    .select("id, user_id, kind, difficulty, persona, mode, input_mode, company, language, duration_min, resume_id, status, started_at, ended_at, overall_score, report, problem_slug, phase, workspace, user_rating, rating_note, topic, project_id, design_case, mc_problem, mc_snapshot, story_id, loop_id")
+    .select("id, user_id, kind, difficulty, persona, mode, input_mode, company, language, duration_min, resume_id, status, started_at, ended_at, overall_score, report, problem_slug, phase, workspace, user_rating, rating_note, topic, project_id, design_case, mc_problem, mc_snapshot, story_id, loop_id, format")
     .eq("id", id)
     .maybeSingle();
-  return data as (InterviewRow & { user_id: string; resume_id: string | null; status: string; input_mode: string; ended_at: string | null; overall_score: number | null; report: unknown; problem_slug: string | null; phase: string | null; workspace: unknown; user_rating: number | null; rating_note: string | null; topic: string | null; project_id: string | null; design_case: string | null; mc_problem: string | null; mc_snapshot: unknown; loop_id?: string | null }) | null;
+  return data as (InterviewRow & { user_id: string; resume_id: string | null; status: string; input_mode: string; ended_at: string | null; overall_score: number | null; report: unknown; problem_slug: string | null; phase: string | null; workspace: unknown; user_rating: number | null; rating_note: string | null; topic: string | null; project_id: string | null; design_case: string | null; mc_problem: string | null; mc_snapshot: unknown; loop_id?: string | null; format?: unknown }) | null;
 }
 
 export async function loadTurns(supabase: SupabaseClient, id: string): Promise<(Turn & { id: number; created_at: string })[]> {
@@ -30,6 +31,19 @@ export async function loadStories(supabase: SupabaseClient, userId: string, kind
     stories: rows.map((r) => ({ title: r.title, text: `${r.situation} ${r.result}`.slice(0, 240) })),
     ...(focus ? { focusStory: { title: focus.title, text: storyText(focus).slice(0, 4000) } } : {}),
   };
+}
+
+/** DSA formats: a short note for the interviewer about this round's format (never reveals bugs or answers). */
+export function roundNoteFor(iv: { kind: string; format?: unknown; started_at: string; duration_min: number }, now = Date.now()): string | undefined {
+  const f = iv.format as { type?: string; index?: number; bugs?: string[]; slug?: string } | null | undefined;
+  const elapsed = Math.round((now - new Date(iv.started_at).getTime()) / 60000);
+  if (iv.kind === "dsa_pair" && f?.type === "pair") return `Two-problem round: the candidate is on problem ${(f.index ?? 0) + 1} of 2. ${elapsed} of ${iv.duration_min} minutes used; aim for about ${Math.round(iv.duration_min / 2)} minutes per problem.${(f.index ?? 0) === 0 && elapsed >= iv.duration_min / 2 ? " It is past half time: suggest they wrap up and move on with 'Next problem'." : ""}`;
+  if (iv.kind === "debugging" && f?.type === "debugging") return `Debugging round in JavaScript: the code on screen has ${f.bugs?.length ?? 2} planted bugs (the candidate knows the count). Never reveal where they are or what they are.`;
+  if (iv.kind === "test_writing" && f?.slug) {
+    const p = getProblem(f.slug);
+    if (p) return `Write-the-tests round for "${p.title}" (${p.fn}(${p.params.map((x) => `${x.name}: ${x.type}`).join(", ")}) → ${p.returns}). Statement: ${p.statement} Constraints: ${p.constraints.join("; ")}. The candidate writes test cases as [args] => expected and can check how many planted bugs their tests catch. Never suggest specific tests or reveal which bugs exist.`;
+  }
+  return undefined;
 }
 
 export async function loadCandidateContext(supabase: SupabaseClient, userId: string, resumeId: string | null, projectId: string | null = null): Promise<CandidateContext> {

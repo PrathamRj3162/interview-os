@@ -89,6 +89,9 @@ export const KINDS = {
   bar_raiser: { name: "Bar raiser (behavioural deep dive)", defaultPersona: "bar_raiser", coding: false },
   hiring_manager: { name: "Hiring manager round", defaultPersona: "professional", coding: false },
   values: { name: "Company values round", defaultPersona: "behavioral", coding: false },
+  dsa_pair: { name: "Two-problem coding round", defaultPersona: "dsa", coding: true },
+  debugging: { name: "Debugging round", defaultPersona: "dsa", coding: true },
+  test_writing: { name: "Write-the-tests round", defaultPersona: "dsa", coding: false },
 } as const;
 export type KindId = keyof typeof KINDS;
 
@@ -208,6 +211,26 @@ export const RUBRICS: Record<KindId, { id: string; name: string; desc: string }[
     { id: "motivation", name: "Motivation & fit", desc: "Clear reasons for the role and team, tied to their goals" },
     { id: "communication", name: "Communication", desc: "Clear, structured, concise" },
   ],
+  dsa_pair: [
+    { id: "approach", name: "Approach & optimisation", desc: "Reached a sound approach quickly on both problems" },
+    { id: "correctness", name: "Correctness", desc: "Working code (judged by hidden tests) on both problems" },
+    { id: "pacing", name: "Pacing", desc: "Split the time sensibly and moved on at the right moment" },
+    { id: "edge_cases", name: "Edge cases & testing", desc: "Tested edge cases before submitting" },
+    { id: "communication", name: "Communication", desc: "Thought aloud clearly under time pressure" },
+  ],
+  debugging: [
+    { id: "diagnosis", name: "Diagnosis", desc: "Found the bugs systematically (reproduce, isolate, read the failing case) rather than by guessing" },
+    { id: "fixes", name: "Fixes", desc: "Fixed the planted bugs without breaking anything else (judged by tests)" },
+    { id: "explanation", name: "Explanation", desc: "Explained what each bug was and why it broke the output" },
+    { id: "testing", name: "Verification", desc: "Re-ran tests and checked edge cases after each fix" },
+    { id: "communication", name: "Communication", desc: "Narrated the debugging process clearly" },
+  ],
+  test_writing: [
+    { id: "coverage", name: "Bug-catching power", desc: "Tests catch planted bugs (measured by mutants caught)" },
+    { id: "edge_cases", name: "Edge cases", desc: "Empty, single-element, boundary and duplicate inputs covered" },
+    { id: "strategy", name: "Test strategy", desc: "Explains what each test targets and why" },
+    { id: "communication", name: "Communication", desc: "Clear and structured" },
+  ],
   values: [
     { id: "values_alignment", name: "Values alignment", desc: "Stories show the company's stated values in action, not just agreement with them" },
     { id: "specificity", name: "Specificity", desc: "Real, concrete examples rather than hypotheticals" },
@@ -231,5 +254,8 @@ export const KIND_FOCUS: Record<KindId, string> = {
   machine_coding: "Machine coding: a 90-minute build of a working, modular command-line app from a requirements doc, then a code review. During the build act as the product owner: answer clarifying questions about the requirements briefly and precisely, never design or write code for the candidate, and otherwise stay quiet. In the review, read their code and ask about design choices, extensibility, validation and (only if the problem needs it) concurrency.",
   bar_raiser: "Bar-raiser deep dive. Take ONE story (the candidate's chosen story if given, otherwise ask for their most significant achievement) and keep digging into it: exact decisions, numbers, who disagreed, what they personally did, what went wrong, what they'd change. Do not move to a new story until the specifics run out; then probe judgement with one hard 'what if'. Ask follow-ups that would expose a rehearsed or borrowed story.",
   hiring_manager: "Hiring-manager round in three parts: (1) a deep dive into one of the candidate's projects (design, choices, their own contribution, what broke), (2) 'design your own feature': ask them to propose and scope one feature for a product they know — user problem, scope cuts, success metric, rollout, risks, (3) motivation: why this role and team, and what they want to learn next.",
-  values: "Company values round. Ask behavioural questions that test the company's stated values (listed under company style). For each value, ask for a specific past situation and probe what they did, why, and the result. Never ask the candidate to recite or agree with values; look for evidence in behaviour."
+  values: "Company values round. Ask behavioural questions that test the company's stated values (listed under company style). For each value, ask for a specific past situation and probe what they did, why, and the result. Never ask the candidate to recite or agree with values; look for evidence in behaviour.",
+  dsa_pair: "Two-problem coding round: TWO problems in one session (the current one is on screen). Keep the pace brisk: clarify briefly, get to a working approach, code, test. Around half time, if they are still on the first problem, suggest wrapping it up and pressing 'Next problem'. Never present the second problem yourself; it appears when they move on.",
+  debugging: "Debugging round: the code on screen is a nearly-correct solution with a few planted bugs (the candidate knows this). Ask them to reproduce failures, form a hypothesis, and fix one bug at a time. After each fix, ask what the bug was and why it produced the wrong output. Never point to a bug's line or say what it is.",
+  test_writing: "Write-the-tests round: the candidate writes test cases for a correct implementation of the problem on screen. Ask what each test targets (empty input, single element, boundaries, duplicates, large values, the tricky case). Push for tests that would catch realistic bugs (off-by-one, wrong comparison, wrong base case). Never suggest specific test values."
 };
