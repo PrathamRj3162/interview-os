@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
-import { TOPIC_BY_SLUG, pickQuestions } from "@/lib/learn/fundamentals";
+import { loadGate } from "@/lib/content/gate";
+import { topicMeta, TOPIC_BY_SLUG, pickQuestions } from "@/lib/learn/fundamentals";
 import { gradeQuiz } from "@/app/actions/learn";
 
 export const metadata: Metadata = { title: "Quiz" };
@@ -15,6 +16,7 @@ export default async function QuizPage({ params }: { params: Promise<{ topic: st
   const t = TOPIC_BY_SLUG[topic];
   if (!t) notFound();
   await requireUser();
+  if (!(await loadGate()).visible(topicMeta(t))) notFound();
   const picked = pickQuestions(t);
   return (
     <form action={gradeQuiz} className="space-y-6">

@@ -7,6 +7,7 @@ import { PERSONAS, KINDS, KIND_FOCUS, RUBRICS, DIFFICULTIES, CHARACTERS, TIERS, 
 import { pairTurns, communicationStats, type Turn } from "./analysis";
 import { anchorsFor, designLevel, isCore, weightOf, DESIGN_LEVEL_LABEL, type Anchors, type DesignLevel } from "./rubric";
 import type { ExtensionDiff, StaticFacts } from "@/lib/mc/analysis";
+import { verifyKeyPointClaims } from "@/lib/learn/keypoints";
 import { designRedFlags, scoreCoverage, verifyDesignEvidence, type ChecklistItem, type Coverage, type RedFlag } from "./design-report";
 import { companyPrompt } from "./companies";
 import { computeVerdict, pickOneThing, type CodingFacts, type Verdict } from "./verdict";
@@ -62,6 +63,17 @@ function mcWorkspaceMessage(m: McPrompt): ChatMessage {
       ...(m.facts.length ? ["", "[Facts computed from the code]", ...m.facts.map((f) => `- ${f}`)] : []),
     ].join("\n")),
   };
+}
+
+/** CS fundamentals interview: questions drawn from the lesson bank (key points stay hidden from the candidate). */
+export type FundamentalsPrompt = { items: { id: string; q: string; keyPoints: { id: string; point: string }[] }[] };
+
+function fundamentalsSection(f: FundamentalsPrompt) {
+  return [
+    "",
+    "QUESTION BANK for this round (ask these, in your own words, one at a time; mix the order naturally). After each answer, probe ONE missing key point with a follow-up question — never state the key points or the model answer.",
+    ...f.items.map((i) => `- [${i.id}] ${i.q} (key points to listen for: ${i.keyPoints.map((k) => k.point).join("; ")})`),
+  ].join("\n");
 }
 
 function designSection(d: DesignPrompt) {
@@ -121,7 +133,7 @@ function dsaSection(iv: InterviewRow, d: DsaPrompt) {
   ].filter(Boolean).join("\n");
 }
 
-function systemPrompt(iv: InterviewRow, ctx: CandidateContext, minutesLeft: number, isFirst: boolean, dsa?: DsaPrompt, design?: DesignPrompt, mc?: McPrompt) {
+function systemPrompt(iv: InterviewRow, ctx: CandidateContext, minutesLeft: number, isFirst: boolean, dsa?: DsaPrompt, design?: DesignPrompt, mc?: McPrompt, fund?: FundamentalsPrompt) {
   const persona = PERSONAS[iv.persona] ?? PERSONAS.professional;
   const lines = [
     `You are ${CHARACTERS[iv.persona]?.first ?? "the interviewer"}, a "${persona.name}" (interviewer tier: ${TIERS[CHARACTERS[iv.persona]?.tier ?? "standard"].label}), conducting a ${KINDS[iv.kind].name} for a ${ctx.role ?? "software engineer"} candidate (${ctx.experience ?? "unknown experience"}).`,
@@ -156,6 +168,7 @@ function systemPrompt(iv: InterviewRow, ctx: CandidateContext, minutesLeft: numb
   if (dsa) lines.push(dsaSection(iv, dsa));
   if (design) lines.push(designSection(design));
   if (mc) lines.push(mcSection(mc));
+  if (fund?.items.length) lines.push(fundamentalsSection(fund));
 
   const facts: string[] = [];
   if (ctx.claims.length && ["resume_screen", "project", "full", "company", "behavioral"].includes(iv.kind)) {
@@ -199,10 +212,10 @@ function workspaceMessage(d: DsaPrompt): ChatMessage {
  * An optional `nudge` describes something the candidate did (silence, a failed run, a paste) that the
  * interviewer should react to without waiting for the candidate to speak.
  */
-export async function streamInterviewerTurn(iv: InterviewRow, ctx: CandidateContext, turns: Turn[], minutesLeft: number, dsa: DsaPrompt | undefined, onSay: (text: string) => void, nudge?: string, design?: DesignPrompt, mc?: McPrompt) {
+export async function streamInterviewerTurn(iv: InterviewRow, ctx: CandidateContext, turns: Turn[], minutesLeft: number, dsa: DsaPrompt | undefined, onSay: (text: string) => void, nudge?: string, design?: DesignPrompt, mc?: McPrompt, fund?: FundamentalsPrompt) {
   const isFirst = turns.length === 0;
   const messages: ChatMessage[] = [
-    { role: "system", content: systemPrompt(iv, ctx, minutesLeft, isFirst, dsa, design, mc) },
+    { role: "system", content: systemPrompt(iv, ctx, minutesLeft, isFirst, dsa, design, mc, fund) },
     ...historyMessages(turns, !dsa),
   ];
   if (dsa) messages.push(workspaceMessage(dsa));
@@ -301,6 +314,8 @@ const evalSchema = z.object({
   drills: z.array(z.unknown()).catch([]).default([]).transform((ds) => ds.flatMap((d) => { const r = drill.safeParse(d); return r.success && r.data.title.trim() ? [r.data] : []; }).slice(0, 3)),
   code_notes: z.array(z.unknown()).catch([]).default([]).transform((ns) => ns.flatMap((n) => { const r = codeNote.safeParse(n); return r.success ? [r.data] : []; }).slice(0, 20)),
   communication_comment: text(800),
+  /** CS fundamentals: for each bank question that was asked, the key points covered (each with an exact quote). */
+  keypoints: z.array(z.unknown()).catch([]).default([]).transform((xs) => xs.flatMap((x) => { const r = z.object({ qid: z.string().max(120), covered: z.array(z.object({ id: z.string().max(20), quote: z.string().max(400) })).catch([]).default([]) }).safeParse(x); return r.success ? [r.data] : []; }).slice(0, 20)),
   /** System design: checklist items the candidate covered, each with a quote or a whiteboard element (verified in code). */
   coverage: z.array(z.unknown()).catch([]).default([]).transform((xs) => xs.flatMap((x) => { const r = z.object({ id: z.string().max(60), evidence: z.string().max(300) }).safeParse(x); return r.success ? [r.data] : []; }).slice(0, 40)),
 });
@@ -337,6 +352,8 @@ export type InterviewReport = {
   provider: string; model: string;
   /** DSA live-coding round: objective facts from the judge and the room (computed in code, not by AI). */
   dsa?: DsaReport;
+  /** CS fundamentals: key points covered per bank question (verified quotes). */
+  fundamentals?: FundamentalsReport;
   /** Machine coding round: tests, extensibility diff and static facts (all computed in code). */
   mc?: McReport;
   /** System design round v2: level, checklist coverage from verified evidence, red flags, curveball. */
@@ -382,7 +399,11 @@ export type McReport = {
   files: Record<string, string>;
 };
 
+export type FundamentalsReport = { items: { id: string; q: string; asked: boolean; covered: { id: string; point: string; quote: string }[]; missed: { id: string; point: string }[] }[]; coverage: number | null; dropped: number };
+
 export type EvaluationContext = {
+  /** CS fundamentals: the bank questions for this round (with key points). */
+  fundamentals?: FundamentalsPrompt;
   /** Machine coding: scores measured in code, categories that don't apply, and the round facts for the report. */
   mc?: { completeness: { score: number | null; evidence: string }; extensibility: { score: number | null; evidence: string }; exclude: string[]; report: McReport };
   /** System design: the case checklist and round facts. */
@@ -422,6 +443,8 @@ async function chunkedEvaluation(a: {
   context: ChatMessage[]; hasCode: boolean; onStage?: (s: string) => void;
   /** System design: also run a small coverage call. */
   designRules?: string[];
+  /** CS fundamentals: also run a small key-point call. */
+  fundRules?: string[];
 }): Promise<{ data: z.infer<typeof evalSchema>; provider: string; model: string }> {
   const groups: string[][] = [];
   for (let i = 0; i < a.rubric.length; i += 2) groups.push(a.rubric.slice(i, i + 2).map((r) => r.id));
@@ -440,20 +463,24 @@ async function chunkedEvaluation(a: {
   const questionJob = async () => generateObject(questionSchema, [sys(["For each question index, list briefly what was correct / incomplete / technically incorrect / missing, what a strong answer would contain, topics to study and a likely follow-up. Keep each item short.", 'Return JSON {"questions": [{index, correct, incomplete, incorrect, missing, strong_answer, better_structure, study, follow_ups}]}.']), ...a.context], { temperature: 0.2, maxTokens: 3500 });
   const codeJob = async () => generateObject(codeSchema, [sys([a.codeRule, 'Return JSON {"code_notes": [...]}.']), ...a.context], { temperature: 0.2, maxTokens: 1500 });
   const coverageSchema = evalSchema.pick({ coverage: true });
+  const keypointSchema = evalSchema.pick({ keypoints: true });
+  const keypointJob = async () => generateObject(keypointSchema, [sys([...(a.fundRules ?? []), 'Return JSON {"keypoints": [{qid, covered: [{id, quote}]}]}.']), ...a.context], { temperature: 0.2, maxTokens: 1500 });
   const coverageJob = async () => generateObject(coverageSchema, [sys([...(a.designRules ?? []), 'Return JSON {"coverage": [{id, evidence}]}.']), ...a.context], { temperature: 0.2, maxTokens: 1500 });
   const [overall, ...rest] = await pool<{ data: Record<string, unknown>; provider: string; model: string }>(
-    [overallJob, ...catJobs, questionJob, ...(a.hasCode ? [codeJob] : []), ...(a.designRules ? [coverageJob] : [])] as (() => Promise<{ data: Record<string, unknown>; provider: string; model: string }>)[], 3);
+    [overallJob, ...catJobs, questionJob, ...(a.hasCode ? [codeJob] : []), ...(a.designRules ? [coverageJob] : []), ...(a.fundRules ? [keypointJob] : [])] as (() => Promise<{ data: Record<string, unknown>; provider: string; model: string }>)[], 3);
   if (overall.status !== "fulfilled") throw overall.reason;
   const cats = rest.slice(0, catJobs.length).flatMap((r) => (r.status === "fulfilled" ? ((r.value.data as z.infer<typeof catSchema>).categories) : []));
   const q = rest[catJobs.length];
   const c = a.hasCode ? rest[catJobs.length + 1] : undefined;
   const cv = a.designRules ? rest[catJobs.length + 1 + (a.hasCode ? 1 : 0)] : undefined;
+  const kp = a.fundRules ? rest[catJobs.length + 1 + (a.hasCode ? 1 : 0) + (a.designRules ? 1 : 0)] : undefined;
   const data = {
     ...(overall.value.data as z.infer<typeof overallSchema>),
     categories: cats,
     questions: q?.status === "fulfilled" ? (q.value.data as z.infer<typeof questionSchema>).questions : [],
     code_notes: c?.status === "fulfilled" ? (c.value.data as z.infer<typeof codeSchema>).code_notes : [],
     coverage: cv?.status === "fulfilled" ? (cv.value.data as z.infer<typeof coverageSchema>).coverage : [],
+    keypoints: kp?.status === "fulfilled" ? (kp.value.data as z.infer<typeof keypointSchema>).keypoints : [],
     // The report must not show 0% coverage when the coverage call itself failed.
     coverageAssessed: a.designRules ? cv?.status === "fulfilled" : undefined,
   } as z.infer<typeof evalSchema>;
@@ -504,6 +531,11 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
   const commsRule = "Communication: judge structure, relevance, clarity and conciseness only. Do NOT comment on accent, voice, personality, intelligence or honesty.";
   const noVerdict = "Do NOT give an overall verdict or hiring recommendation; the platform computes it from your category scores.";
   const checklist = isDesign ? ctx.design?.checklist ?? [] : [];
+  const fundItems = iv.kind === "fundamentals" ? ctx.fundamentals?.items ?? [] : [];
+  const fundRules = fundItems.length ? [
+    "keypoints: the round used the question bank below. For each question that was actually asked (by meaning), return {qid, covered:[{id, quote}]} where each covered key point has ONE short exact quote from the candidate's answers. Omit questions that weren't asked; never infer coverage.",
+    ...fundItems.map((i) => `  - ${i.id}: ${i.q} — key points: ${i.keyPoints.map((k) => `${k.id}=${k.point}`).join("; ")}`),
+  ] : [];
   const designRules = isDesign ? [
     `Level: score against the ${DESIGN_LEVEL_LABEL[level]} anchors below.`,
     "Whiteboard: the candidate's diagram appears in the transcript as lines like \"[n:abc123] Redis cache\" and \"[e:def456] API -> Redis (cache-aside)\". Evidence may cite such a line copied exactly (id and text) — especially for architecture.",
@@ -528,8 +560,8 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
           ...intro, scoringRule, ...rubricLines, evidenceRule,
           "For each question index, list what was correct / incomplete / technically incorrect / missing, describe what a strong answer would contain, suggest a better answer structure, topics to study, and realistic follow-ups.",
           "drills: exactly 3 practice drills targeting the weakest areas, each {title, how (specific steps), minutes, kind}; kind is one of dsa, lesson, quiz, system_design, project, mock, revision, resume.",
-          codeRule, commsRule, noVerdict, ...designRules,
-          `Return JSON with keys: summary, categories[{id,score,evidence,comment,fix}], questions[{index,...}], strengths, weaknesses, mistakes, missed_concepts, drills, code_notes, communication_comment${isDesign ? ", coverage[{id,evidence}]" : ""}.`,
+          codeRule, commsRule, noVerdict, ...designRules, ...fundRules,
+          `Return JSON with keys: summary, categories[{id,score,evidence,comment,fix}], questions[{index,...}], strengths, weaknesses, mistakes, missed_concepts, drills, code_notes, communication_comment${isDesign ? ", coverage[{id,evidence}]" : ""}${fundItems.length ? ", keypoints[{qid,covered}]" : ""}.`,
         ].join("\n"),
       },
       ...context,
@@ -539,7 +571,7 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     // The one big call failed (busy free tier, truncated output): retry as several small calls.
     console.info("[eval] full evaluation failed, retrying in chunks:", e instanceof Error ? e.message : e);
     ctx.onStage?.("The free AI tier was busy — scoring in smaller pieces instead");
-    ({ data, provider, model } = await chunkedEvaluation({ iv, rubric, rubricLinesFor: (ids) => rubric.filter((r) => ids.includes(r.id)).flatMap((r) => rubricLines.slice(rubricLines.findIndex((l) => l.startsWith(`- ${r.id}:`)), rubricLines.findIndex((l) => l.startsWith(`- ${r.id}:`)) + 5)), intro, scoringRule, evidenceRule, codeRule, commsRule, noVerdict, context, hasCode: Boolean(code), onStage: ctx.onStage, designRules: checklist.length ? designRules : undefined }));
+    ({ data, provider, model } = await chunkedEvaluation({ iv, rubric, rubricLinesFor: (ids) => rubric.filter((r) => ids.includes(r.id)).flatMap((r) => rubricLines.slice(rubricLines.findIndex((l) => l.startsWith(`- ${r.id}:`)), rubricLines.findIndex((l) => l.startsWith(`- ${r.id}:`)) + 5)), intro, scoringRule, evidenceRule, codeRule, commsRule, noVerdict, context, hasCode: Boolean(code), onStage: ctx.onStage, designRules: checklist.length ? designRules : undefined, fundRules: fundRules.length ? fundRules : undefined }));
   }
 
   // Evidence must be real (and gets a timestamp); a category with a score but no surviving evidence is unscored.
@@ -582,6 +614,23 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     : null;
   const notes = code ? validateCodeNotes(code.source, data.code_notes) : null;
 
+  let fundamentals: FundamentalsReport | undefined;
+  if (fundItems.length) {
+    const all = candTurns.map((t) => t.content).join("\n");
+    let fdropped = 0;
+    const items = fundItems.map((i) => {
+      const claim = data.keypoints.find((k) => k.qid === i.id);
+      if (!claim) return { id: i.id, q: i.q, asked: false, covered: [], missed: i.keyPoints };
+      const v = verifyKeyPointClaims(i.keyPoints, all, claim.covered);
+      fdropped += v.dropped;
+      return { id: i.id, q: i.q, asked: true, covered: v.covered, missed: v.missed };
+    });
+    const asked = items.filter((x) => x.asked);
+    const tot = asked.reduce((a, x) => a + x.covered.length + x.missed.length, 0);
+    fundamentals = { items, coverage: tot ? Math.round((100 * asked.reduce((a, x) => a + x.covered.length, 0)) / tot) : null, dropped: fdropped };
+    dropped += fdropped;
+  }
+
   let design: DesignReport | undefined;
   if (isDesign) {
     const coverage = checklist.length ? scoreCoverage(checklist, data.coverage, candTurns, iv.started_at) : null;
@@ -618,5 +667,6 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     provider, model,
     ...(design ? { design, rubric: "hld-v2" as const } : {}),
     ...(ctx.mc ? { mc: ctx.mc.report } : {}),
+    ...(fundamentals ? { fundamentals } : {}),
   };
 }

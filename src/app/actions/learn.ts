@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { QUESTION_BY_ID, TOPIC_BY_SLUG, QUIZ_SIZE } from "@/lib/learn/fundamentals";
+import { QUESTION_BY_ID, TOPIC_BY_SLUG, QUIZ_SIZE, topicMeta } from "@/lib/learn/fundamentals";
+import { loadGate } from "@/lib/content/gate";
 import { review, type Grade } from "@/lib/learn/sm2";
 import { PRIMER_BY_SLUG } from "@/lib/learn/primers";
 
@@ -71,7 +72,7 @@ export async function gradeQuiz(fd: FormData): Promise<void> {
   const { supabase, user } = await getCurrentUser();
   if (!user) redirect("/login");
   const topic = String(fd.get("topic") ?? "");
-  if (!TOPIC_BY_SLUG[topic]) redirect("/fundamentals");
+  if (!TOPIC_BY_SLUG[topic] || !(await loadGate()).visible(topicMeta(TOPIC_BY_SLUG[topic]))) redirect("/fundamentals");
   let ids: string[] = [];
   try { ids = JSON.parse(String(fd.get("ids") ?? "[]")); } catch { /* fall through */ }
   ids = [...new Set(ids)].filter((id) => QUESTION_BY_ID[id]?.topic === topic).slice(0, QUIZ_SIZE);

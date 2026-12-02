@@ -1,4 +1,5 @@
 import "server-only";
+import { verifyKeyPointClaims } from "./keypoints";
 import { contentId, type ContentMeta, type ContentStatus } from "@/lib/content/types";
 
 /**
@@ -44,21 +45,7 @@ export function pickDesignQuestions(pool: DesignQuestion[], n = 5): DesignQuesti
   return xs.slice(0, n);
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-
-/** Keeps only key-point claims whose quote (≥3 words) really appears in that answer. Score is computed here. */
+/** Keeps only key-point claims whose quote (≥3 words) really appears in that answer. Score is computed by the caller. */
 export function verifyKeyPoints(q: DesignQuestion, answer: string, claims: { id: string; quote: string }[]) {
-  const a = norm(answer);
-  const covered = new Map<string, string>();
-  let dropped = 0;
-  for (const c of claims) {
-    const kp = q.keyPoints.find((x) => x.id === c.id);
-    const qt = norm(c.quote);
-    if (kp && !covered.has(kp.id) && qt.split(" ").length >= 3 && a.includes(qt)) covered.set(kp.id, c.quote); else dropped++;
-  }
-  return {
-    covered: q.keyPoints.filter((x) => covered.has(x.id)).map((x) => ({ ...x, quote: covered.get(x.id)! })),
-    missed: q.keyPoints.filter((x) => !covered.has(x.id)),
-    dropped,
-  };
+  return verifyKeyPointClaims(q.keyPoints, answer, claims);
 }

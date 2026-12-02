@@ -4,6 +4,10 @@ import { DESIGN_DIAGRAMS } from "@/lib/learn/design-diagrams";
 import { PRIMERS, primerMeta, type Primer } from "@/lib/learn/primers";
 import { ESTIMATION_META, makeDrill } from "@/lib/learn/estimation";
 import { MC_PROBLEMS } from "@/lib/mc/problems";
+import { TRACK_TOPICS } from "@/lib/learn/mcq-tracks";
+import { topicMeta } from "@/lib/learn/fundamentals";
+import { PREDICT, predictMeta } from "@/lib/learn/predict";
+import { LESSONS, lessonMeta } from "@/lib/learn/lessons";
 import { SQL_QUESTIONS, sqlMeta } from "@/lib/sql/questions";
 import { SQL_SCHEMA_BY_SLUG } from "@/lib/sql/schemas";
 import { LLD_LESSONS, lldLessonMeta } from "@/lib/learn/lld-lessons";
@@ -80,6 +84,19 @@ export function allContent(): RegistryItem[] {
       has("Prompt and reference query", x.prompt.length > 20 && /select/i.test(x.reference), "Missing prompt or reference"),
       has("Indexing follow-up", x.index.q.length > 10 && x.index.a.length > 10, "Needs an indexing question and answer"),
       has("Schema exists", Boolean(SQL_SCHEMA_BY_SLUG[x.schema]), "Unknown schema"),
+    ] })),
+    ...LESSONS.map((l) => ({ meta: lessonMeta(l), title: `Lesson: ${l.title}`, href: `/fundamentals/learn/${l.slug}`, checks: [
+      has("Concept, diagram and 30-second answer", l.concept.length > 80 && l.diagram.length > 10 && l.answer30.split(/\s+/).length >= 35, "Concept, diagram or 30-second answer missing or too short"),
+      has("Three follow-ups and traps", l.followUps.length === 3 && l.traps.length >= 1, "Needs 3 follow-ups and ≥1 trap"),
+      has("Explain-it items with 3–8 key points", l.explain.length >= 1 && l.explain.every((e) => e.keyPoints.length >= 3 && e.keyPoints.length <= 8), "Each explain-it needs 3–8 key points"),
+    ] })),
+    ...PREDICT.map((x) => ({ meta: predictMeta(x), title: `Predict (${x.lang}): ${x.title}`, href: `/fundamentals/predict?lang=${x.lang}`, checks: [
+      has("Code, output and explanation", x.code.length > 10 && x.output.length > 0 && x.why.length > 20, "Incomplete"),
+      has("Output verified by running (CI: tests/predict.test.ts)", true),
+    ] })),
+    ...TRACK_TOPICS.map((t) => ({ meta: topicMeta(t), title: `Quiz topic: ${t.name} (${t.questions.length} questions)`, href: `/fundamentals/${t.slug}`, checks: [
+      has("Questions with 4 distinct options, a valid answer and an explanation", t.questions.every((q) => q.options.length === 4 && new Set(q.options).size === 4 && q.answer >= 0 && q.answer < 4 && q.why.length > 15), "A question is malformed"),
+      has("Unique question ids", new Set(t.questions.map((q) => q.id)).size === t.questions.length, "Duplicate ids"),
     ] })),
     { meta: ESTIMATION_META, title: "Estimation trainer (drill templates)", href: "/system-design/estimation", checks: estimationChecks() },
     ...PRIMERS.map((p) => ({ meta: primerMeta(p), title: p.title, href: `/system-design/primers/${p.slug}`, checks: primerChecks(p) })),

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
-import { TOPIC_BY_SLUG } from "@/lib/learn/fundamentals";
+import { loadGate } from "@/lib/content/gate";
+import { topicMeta, TOPIC_BY_SLUG } from "@/lib/learn/fundamentals";
 
 export async function generateMetadata({ params }: { params: Promise<{ topic: string }> }): Promise<Metadata> {
   return { title: TOPIC_BY_SLUG[(await params).topic]?.name ?? "Fundamentals" };
@@ -15,6 +16,7 @@ export default async function TopicPage({ params, searchParams }: { params: Prom
   const t = TOPIC_BY_SLUG[topic];
   if (!t) notFound();
   const { supabase } = await requireUser();
+  if (!(await loadGate()).visible(topicMeta(t))) notFound();
   const { data: attempts } = await supabase.from("quiz_attempts").select("id, score, total, created_at").eq("topic", topic).order("created_at", { ascending: false }).limit(20);
   const err = (await searchParams).error;
   return (

@@ -87,6 +87,11 @@ function mockReplyJson(messages: ChatMessage[], system: string): string {
       questions: answers.map((a) => ({ index: Number(a[1]), correct: ["Gave a direct answer"], missing: ["Trade-offs"], strong_answer: "Mock strong answer.", study: ["Mock topic"] })),
       strengths: ["Clear structure"], weaknesses: ["Limited depth"], mistakes: [], missed_concepts: ["k-fold cross-validation"],
       communication_comment: "Mock communication comment.",
+      // CS fundamentals: claim the first bank question's first key point with a real quote (verifiable).
+      keypoints: (() => {
+        const q = /^ {2}- ([a-z0-9-]+-\d+): .*?key points: (k\d+)=/m.exec(system);
+        return q && quote ? [{ qid: q[1], covered: [{ id: q[2], quote }, { id: "k2", quote: "a sentence the candidate never said here" }] }] : [];
+      })(),
       // System design: claim one checklist item with a real whiteboard line (verifiable) and one with a fabricated quote (dropped).
       coverage: (() => {
         const items = [...system.matchAll(/^ {2}- ([a-z0-9_-]+): /gm)].map((m) => m[1]);

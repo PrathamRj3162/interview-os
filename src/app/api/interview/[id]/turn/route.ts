@@ -4,6 +4,7 @@ import { getCurrentUser, createAdminClient } from "@/lib/supabase/server";
 import { AIUnavailableError } from "@/lib/ai";
 import { assertQuota, recordUsage, QuotaExceededError } from "@/lib/ai/quota";
 import { streamInterviewerTurn, practiceHint, type DsaPrompt, type DesignPrompt, type McPrompt } from "@/lib/interview/engine";
+import { fundamentalsPromptFor } from "@/lib/learn/lessons/server";
 import { advanceMc, filesAsText, mcContextFor, type McWorkspace } from "@/lib/mc/server";
 import { describeFacts, staticFacts } from "@/lib/mc/analysis";
 import { MC_LANG_LABEL } from "@/lib/mc/types";
@@ -246,6 +247,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       facts: prog.phase === "build" ? [] : describeFacts(staticFacts(files, mws?.language ?? "java", { concurrency: mcCtx.problem.concurrency }), mcCtx.problem.concurrency),
     };
   }
+  const fundPrompt = await fundamentalsPromptFor(iv);
   const nudge = body.action === "nudge" ? NUDGE_TEXT[body.reason](body.detail) : undefined;
 
   const enc = new TextEncoder();
@@ -254,7 +256,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const send = (event: string, data: unknown) => controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       let firstAt = 0;
       try {
-        const r = await streamInterviewerTurn(iv, ctx!, turns, left, prompt, (text) => { if (!firstAt) firstAt = Date.now(); send("delta", { text }); }, nudge, design, mcPrompt);
+        const r = await streamInterviewerTurn(iv, ctx!, turns, left, prompt, (text) => { if (!firstAt) firstAt = Date.now(); send("delta", { text }); }, nudge, design, mcPrompt, fundPrompt);
         if (dsa && ws && r.data.advance_phase) { const post = signals(true); movePhase(post.phase, post.reason); }
         if (design && r.data.advance_phase) { const post = designStep(true); moveDesign(post.phase, post.reason); }
         const [ins] = await Promise.all([

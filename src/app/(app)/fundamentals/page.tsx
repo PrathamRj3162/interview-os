@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
-import { FUNDAMENTALS } from "@/lib/learn/fundamentals";
+import { ALL_TOPICS, topicMeta } from "@/lib/learn/fundamentals";
+import { loadGate } from "@/lib/content/gate";
 
 export const metadata: Metadata = { title: "CS fundamentals" };
 
@@ -15,6 +16,7 @@ export default async function FundamentalsPage() {
     const score = a.reduce((s, x) => s + x.score, 0), total = a.reduce((s, x) => s + x.total, 0);
     return { attempts: a.length, pct: total ? Math.round((score / total) * 100) : null, last: a[0] };
   };
+  const gate = await loadGate();
   return (
     <div className="space-y-6">
       <div>
@@ -22,7 +24,7 @@ export default async function FundamentalsPage() {
         <p className="text-sm text-muted">Short graded quizzes on the four areas SDE interviews probe most. Every miss becomes a revision card, and your accuracy feeds the dashboard&apos;s readiness.</p>
       </div>
       <ul className="grid gap-4 md:grid-cols-2">
-        {FUNDAMENTALS.map((t) => {
+        {ALL_TOPICS.filter((t) => gate.visible(topicMeta(t))).map((t) => {
           const s = stats(t.slug);
           return (
             <li key={t.slug}>
@@ -41,9 +43,10 @@ export default async function FundamentalsPage() {
           );
         })}
       </ul>
-      <div className="grid gap-3 sm:grid-cols-2" data-testid="fundamentals-tools">
+      <div className="grid gap-3 sm:grid-cols-3" data-testid="fundamentals-tools">
         <Link href="/fundamentals/sql" className="block rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60"><p className="font-medium">SQL lab</p><p className="mt-1 text-xs text-muted">Write real queries — joins, GROUP BY, nth-highest, window functions, CTEs — against seeded databases in your browser.</p></Card></Link>
-        <Link href="/fundamentals/learn" className="block rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60"><p className="font-medium">Lessons, explain-it and predict-the-output</p><p className="mt-1 text-xs text-muted">Short lessons with 30-second answers, plus spoken-style answers graded on key points and code-output puzzles in Java, JS, Python and C++.</p></Card></Link>
+        <Link href="/fundamentals/learn" className="block rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60"><p className="font-medium">Lessons and explain-it</p><p className="mt-1 text-xs text-muted">93 short lessons (OS, DBMS, networks, OOP, Java, Spring, JS, Python, C++, backend) with 30-second answers; explain each one and get graded on key points.</p></Card></Link>
+        <Link href="/fundamentals/predict" className="block rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60"><p className="font-medium">Predict the output</p><p className="mt-1 text-xs text-muted">100 code puzzles in Java, JavaScript, Python and C++ — the traps interviewers ask about, all verified by running them.</p></Card></Link>
       </div>
       <Card className="text-sm">Want to be asked out loud? <Link href="/interview/new?kind=fundamentals" className="text-accent underline">Start a CS fundamentals interview</Link> — the interviewer moves between these areas and probes deeper where you&apos;re strong.</Card>
     </div>

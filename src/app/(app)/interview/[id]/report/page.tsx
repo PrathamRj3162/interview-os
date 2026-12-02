@@ -7,7 +7,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
 import { loadInterview } from "@/lib/interview/server";
 import { KINDS, PERSONAS } from "@/lib/interview/config";
-import type { DsaReport, DesignReport, McReport } from "@/lib/interview/engine";
+import type { DsaReport, DesignReport, McReport, FundamentalsReport } from "@/lib/interview/engine";
 import { existingLinesChanged } from "@/lib/mc/scoring";
 import { toView, type ViewReport, type ViewCategory } from "@/lib/interview/report-view";
 import { fmtClock, type CodeNote, type NoteKind } from "@/lib/interview/metrics";
@@ -130,6 +130,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       {r.dsa && <DsaSection d={r.dsa} code={r.code} />}
       {r.design && <DesignSection d={r.design} />}
       {r.mc && <McSection m={r.mc} />}
+      {r.fundamentals && <FundamentalsSection f={r.fundamentals} />}
       {!r.dsa && !r.mc && r.code && (
         <section aria-labelledby="code-h" className="space-y-3">
           <h2 id="code-h" className="text-lg font-medium">Your final code</h2>
@@ -523,6 +524,31 @@ function McSection({ m }: { m: McReport }) {
           ))}
         </div>
       </details>
+    </section>
+  );
+}
+
+/** CS fundamentals: key points covered per bank question; a point counts only with your own words, verified in code. */
+function FundamentalsSection({ f }: { f: FundamentalsReport }) {
+  const asked = f.items.filter((x) => x.asked);
+  return (
+    <section aria-labelledby="fund-h" className="space-y-3" data-testid="fundamentals-report">
+      <h2 id="fund-h" className="text-lg font-medium">Key points</h2>
+      <Card className="p-4 text-sm">
+        <p><span className="font-mono text-2xl tabular-nums" data-testid="keypoint-coverage">{f.coverage == null ? "—" : `${f.coverage}%`}</span> <span className="text-muted">of the key points across the {asked.length} question{asked.length === 1 ? "" : "s"} you were asked.</span></p>
+        <p className="mt-1 text-xs text-muted">A point counts only when you said it — each one is backed by a quote that we check against your answers.{f.dropped > 0 ? ` ${f.dropped} claim(s) didn't match your words and were discarded.` : ""} Missed points were added to your revision deck.</p>
+      </Card>
+      <div className="grid gap-3 md:grid-cols-2">
+        {asked.map((x) => (
+          <Card key={x.id} className="space-y-2 p-4 text-sm">
+            <p className="font-medium">{x.q}</p>
+            <ul className="space-y-1">
+              {x.covered.map((c) => <li key={c.id} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-label="Covered" /><span>{c.point}<span className="block text-xs italic text-muted">&ldquo;{c.quote}&rdquo;</span></span></li>)}
+              {x.missed.map((m) => <li key={m.id} className="flex gap-2 text-muted"><CircleDashed className="mt-0.5 size-4 shrink-0" aria-label="Missed" />{m.point}</li>)}
+            </ul>
+          </Card>
+        ))}
+      </div>
     </section>
   );
 }

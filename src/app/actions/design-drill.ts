@@ -7,6 +7,7 @@ import { AIUnavailableError } from "@/lib/ai/errors";
 import { untrusted } from "@/lib/ai/json";
 import { assertQuota, recordUsage, QuotaExceededError } from "@/lib/ai/quota";
 import { loadGate } from "@/lib/content/gate";
+import { KEY_POINT_SYSTEM } from "@/lib/learn/keypoints";
 import { DESIGN_QUESTION_BY_SLUG, designQuestionMeta, verifyKeyPoints } from "@/lib/learn/design-questions";
 
 const input = z.object({ items: z.array(z.object({ slug: z.string().max(80), answer: z.string().max(3000) })).min(1).max(5) });
@@ -36,11 +37,7 @@ export async function gradeDesignDrill(raw: z.input<typeof input>): Promise<{ ok
       await assertQuota(supabase, user.id);
       const blocks = answered.map((it, i) => `Q${i}: ${it.question!.q}\nKEY POINTS:\n${it.question!.keyPoints.map((p) => `- ${p.id}: ${p.point}`).join("\n")}\n${untrusted(`answer_${i}`, it.answer)}`).join("\n\n");
       const r = await generateObject(aiSchema, [
-        { role: "system", content: [
-          "You grade short answers to system design fundamentals questions against listed KEY POINTS.",
-          "For each question index, list ONLY the key points the answer actually covers, each with ONE short exact quote (3–25 words) copied from that answer. Never infer, never credit something the answer doesn't say, and omit points that aren't covered.",
-          'Return JSON {"results": [{"index": number, "covered": [{"id": key point id, "quote": exact quote}]}]}.',
-        ].join("\n") },
+        { role: "system", content: KEY_POINT_SYSTEM },
         { role: "user", content: blocks },
       ], { temperature: 0.1, maxTokens: 2000 });
       claims = r.data.results;

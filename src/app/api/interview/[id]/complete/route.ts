@@ -1,4 +1,5 @@
 import { CASE_BY_SLUG } from "@/lib/learn/design";
+import { fundamentalsPromptFor } from "@/lib/learn/lessons/server";
 import { filesAsText, mcContextFor, type McWorkspace } from "@/lib/mc/server";
 import { describeFacts, extensionDiff, staticFacts } from "@/lib/mc/analysis";
 import { completenessScore, extensibilityScore } from "@/lib/mc/scoring";
@@ -175,6 +176,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           "Completeness and extensibility are measured from the tests and the diff; do NOT score them. Score the other categories from the code and the review conversation.",
       ].join("\n");
     }
+    ctx.fundamentals = await fundamentalsPromptFor(iv);
     // Finishing a round on a lab case counts as attempting it (unlocks the case's reference answer).
     if (iv.design_case && (iv.kind === "hld" || iv.kind === "lld")) {
       await supabase.from("user_progress").upsert({ user_id: user.id, item_type: iv.kind, item_slug: iv.design_case, status: "started", updated_at: new Date().toISOString() }, { onConflict: "user_id,item_type,item_slug", ignoreDuplicates: true });
@@ -183,6 +185,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     ctx.onStage = stage;
     stage("Scoring each rubric category against your transcript");
     const report = await evaluateInterview(iv, turns, ctx);
+    // CS fundamentals: every missed key point of a question that was asked becomes a revision card.
+    if (report.fundamentals) {
+      const misses = report.fundamentals.items.filter((x) => x.asked).flatMap((x) => x.missed.map((m) => ({ user_id: user.id, front: x.q, back: m.point, topic: "CS fundamentals" })));
+      if (misses.length) {
+        const { data: existing } = await supabase.from("flashcards").select("back").eq("topic", "CS fundamentals").limit(1000);
+        const have = new Set((existing ?? []).map((x) => x.back));
+        const fresh = misses.filter((c) => !have.has(c.back));
+        if (fresh.length) await supabase.from("flashcards").insert(fresh);
+      }
+    }
     stage("Checking quotes and computing the verdict");
     // Paste detection in typed answers (any round): flagged for the candidate, never scored.
     const answerPastes = (await loadEvents(supabase, id)).filter((e) => e.type === "paste" && e.payload.where === "answer");
