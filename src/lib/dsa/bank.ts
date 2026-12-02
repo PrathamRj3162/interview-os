@@ -73,7 +73,7 @@ const BASE_PROBLEMS: Problem[] = [
     [{ input: [[1, 8, 6, 2, 5, 4, 8, 3, 7]], output: 49 }, { input: [[1, 1]], output: 1 }]),
   P("trapping-rain-water", "Trapping Rain Water", "hard", ["Array", "Two pointers", "Stack"], "trap(height: int[])", "int", "exact",
     "`height` describes an elevation map of bars that are 1 unit wide. Return how many units of rain water stay trapped between the bars.",
-    ["1 ≤ n ≤ 10⁵", "0 ≤ height[i] ≤ 10⁵"],
+    ["1 ≤ n ≤ 10⁵", "0 ≤ height[i] ≤ 2·10⁴", "The answer fits in a 32-bit signed integer."],
     [{ input: [[0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]], output: 6 }, { input: [[4, 2, 0, 3, 2, 5]], output: 9 }]),
 
   // ───────────── Sliding window ─────────────

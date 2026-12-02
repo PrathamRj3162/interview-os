@@ -27,7 +27,7 @@ export const STRESS: Record<string, (r: Rng) => unknown[]> = {
   // Only the last station works.
   "gas-station": () => { const n = 100_000; const gas = Array(n).fill(1); const cost = Array(n).fill(1); cost[n - 2] = 2; gas[n - 1] = 2; return [gas, cost]; },
   "container-most-water": (r) => [r.arr(100_000, 0, 10_000)],
-  "trapping-rain-water": (r) => [r.arr(100_000, 0, 100_000)],
+  "trapping-rain-water": (r) => [r.arr(100_000, 0, 20_000)], // max water < 10⁵·2·10⁴ = 2·10⁹, fits a 32-bit int
   "char-replacement": (r) => [r.str(100_000, "ABCDEFGHIJ"), 50_000],
   "min-window-substring": (r) => { const s = r.str(100_000, "abcdefghijklmnopqrstuvwxy") + "Z"; return [s, "aZ"]; },
   "sliding-window-maximum": (r) => [r.arr(100_000, -10_000, 10_000), 50_000],

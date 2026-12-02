@@ -16,7 +16,7 @@ export const VARIANTS_B: Problem[] = [
     [{ input: [[1, 2, 5, 3], 11], output: 4, explanation: "1 + 2 + 3 + 5." }, { input: [[1, 2, 5], 11], output: -1 }])),
   V("longest-increasing-subsequence", P("v-number-of-lis", "Number of Longest Increasing Subsequences", "medium", [F, "Dynamic programming"], "findNumberOfLIS(nums: int[])", "int", "exact",
     "Return how many strictly increasing subsequences have the maximum possible length.",
-    ["1 ≤ nums.length ≤ 2000"],
+    ["1 ≤ nums.length ≤ 2000", "The answer fits in a 32-bit signed integer."],
     [{ input: [[1, 3, 5, 4, 7]], output: 2 }, { input: [[2, 2, 2, 2, 2]], output: 5 }])),
   V("longest-increasing-subsequence", P("v-longest-non-decreasing", "Longest Non-Decreasing Subsequence", "medium", [F, "Binary search", "Dynamic programming"], "longestNonDecreasing(nums: int[])", "int", "exact",
     "Return the length of the longest subsequence whose values never decrease (equal neighbours allowed), in O(n log n).",

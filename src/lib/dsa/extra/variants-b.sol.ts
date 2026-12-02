@@ -22,7 +22,12 @@ export const VARIANTS_B_SOL: Record<string, Solution> = {
     hints: ["Track, for each i, the LIS length ending at i AND how many such subsequences there are.", "When a longer one is found reset the count; when equal, add the count.", "Sum the counts of positions with the maximum length."],
     brute: { time: "O(2ⁿ)", idea: "Enumerate subsequences." }, optimal: { time: "O(n²)", space: "O(n)", idea: "Length + count DP." },
     ref: function (nums: number[]) { const n = nums.length, len = new Array(n).fill(1), cnt = new Array(n).fill(1); let best = 0, total = 0; for (let i = 0; i < n; i++) { for (let j = 0; j < i; j++) if (nums[j] < nums[i]) { if (len[j] + 1 > len[i]) { len[i] = len[j] + 1; cnt[i] = cnt[j]; } else if (len[j] + 1 === len[i]) cnt[i] += cnt[j]; } if (len[i] > best) { best = len[i]; total = cnt[i]; } else if (len[i] === best) total += cnt[i]; } return total; },
-    gen: (r) => [[[1, 3, 5, 4, 7]], [[2, 2, 2, 2, 2]], [[1]], ...[8, 60, 500, 1500].map((n) => [r.arr(n, -30, 30)])],
+    // Keep only inputs whose answer fits a 32-bit int (as the statement promises), so C++/Java `int` solutions are fair.
+    gen(r) {
+      const fits = (a: number[]) => (this.ref as (x: number[]) => number)(a) <= 2 ** 31 - 1;
+      const pick = (n: number) => { for (let k = 0; k < 50; k++) { const a = r.arr(n, -30, 30); if (fits(a)) return a; } return r.distinct(n, -100000, 100000); };
+      return [[[1, 3, 5, 4, 7]], [[2, 2, 2, 2, 2]], [[1]], ...[8, 60, 500, 1500].map((n) => [pick(n)])];
+    },
   },
   "v-longest-non-decreasing": {
     hints: ["Like LIS, but equal values may extend a run.", "Keep tails; binary-search the first tail strictly greater than x.", "Replace it (or append)."],
