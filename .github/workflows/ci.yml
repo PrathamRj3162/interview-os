@@ -22,6 +22,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: No co-author trailers in commit history
+        run: |
+          if git log --format=%B | grep -iE '^[[:space:]]*co-authored-by:|generated with \['; then echo "Commit history contains a co-author trailer"; exit 1; fi
       - name: Secret scan (gitleaks, full history)
         run: |
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks

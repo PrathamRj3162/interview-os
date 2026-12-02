@@ -56,3 +56,4 @@ next-env.d.ts
 !.vscode/extensions.json
 *.swp
 /public/excalidraw-assets/
+docs/evals/.cache.json

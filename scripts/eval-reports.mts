@@ -22,9 +22,17 @@ const limit = Number(arg("limit") ?? 0);
 const cases = CALIBRATION.filter((c) => !only || only.includes(c.id)).slice(0, limit || undefined);
 const mock = process.env.AI_MOCK === "1";
 
-const rows: { id: string; kind: string; intended: Level; predicted: Level | null; overall: number | null; audit: number; note: string; error?: string; provider?: string }[] = [];
+type Row = { id: string; kind: string; intended: Level; predicted: Level | null; overall: number | null; audit: number; note: string; error?: string; provider?: string };
+// Resumable: free tiers cap tokens per DAY, so finished cases are cached and skipped on the next run (delete the cache to start over).
+const cachePath = path.join(process.cwd(), "docs/evals/.cache.json");
+const cache: Record<string, Row> = (() => { try { return JSON.parse(fs.readFileSync(cachePath, "utf8")); } catch { return {}; } })();
+const saveCache = () => { fs.mkdirSync(path.dirname(cachePath), { recursive: true }); fs.writeFileSync(cachePath, JSON.stringify(cache, null, 1)); };
+const rows: Row[] = [];
+let consecutiveOutages = 0;
 const start = new Date("2026-01-01T10:00:00Z").getTime();
 for (const [i, c] of cases.entries()) {
+  if (!mock && cache[c.id] && !cache[c.id].error && cache[c.id].predicted !== undefined && !process.argv.includes("--fresh")) { rows.push(cache[c.id]); console.log(`${String(i + 1).padStart(2)}/${cases.length} ${c.id.padEnd(22)} (cached) got ${cache[c.id].predicted ? LEVEL_LABEL[cache[c.id].predicted!] : "no verdict"}`); continue; }
+  if (consecutiveOutages >= 3) { rows.push({ id: c.id, kind: c.kind, intended: c.intended, predicted: null, overall: null, audit: 0, note: c.note, error: "skipped: AI providers out of quota" }); continue; }
   const turns = c.turns.flatMap((t, k) => [
     { id: 2 * k + 1, role: "interviewer" as const, content: t.q, code: null, board: null, created_at: new Date(start + k * 120_000).toISOString() },
     { id: 2 * k + 2, role: "candidate" as const, content: t.a, code: null, board: null, created_at: new Date(start + k * 120_000 + 60_000).toISOString() },
@@ -42,18 +50,24 @@ for (const [i, c] of cases.entries()) {
   }
   if (lastErr) rows.push({ id: c.id, kind: c.kind, intended: c.intended, predicted: null, overall: null, audit: 0, note: c.note, error: lastErr.slice(0, 200) });
   const r = rows.at(-1)!;
+  const outage = /No AI provider is currently available/.test(r.error ?? "");
+  consecutiveOutages = outage ? consecutiveOutages + 1 : 0;
+  if (!mock && !outage) { cache[c.id] = r; saveCache(); }
   console.log(`${String(i + 1).padStart(2)}/${cases.length} ${c.id.padEnd(22)} intended ${LEVEL_LABEL[c.intended].padEnd(11)} got ${r.predicted ? LEVEL_LABEL[r.predicted] : `— ${r.error ?? "no verdict"}`}`);
   if (!mock) await new Promise((r) => setTimeout(r, Number(process.env.EVAL_DELAY_MS ?? 20000))); // free tiers limit tokens per minute
 }
 
-const m = agreement(rows);
+const complete = rows.filter((r) => !/out of quota|No AI provider/.test(r.error ?? ""));
+const pending = rows.length - complete.length;
+if (pending) console.log(`\n${pending} case(s) still pending — the free AI quota ran out. Run npm run eval:reports again later (finished cases are cached).`);
+const m = agreement(complete);
 const providers = [...new Set(rows.map((r) => r.provider).filter(Boolean))].join(", ") || "none";
 const date = new Date().toISOString().slice(0, 10);
 const tag = mock ? "mock" : (rows.find((r) => r.provider)?.provider ?? "unknown").split("/")[0];
 const md = [
   `# Report calibration — ${date} (${mock ? "mock AI: pipeline check only" : providers})`,
   "",
-  `Cases: ${m.n}${only || limit ? " (subset)" : ""}. Exact: **${m.exact}%** (target ≥ 70). Within one level: **${m.within1}%** (target ≥ 95). Over-scoring: **${m.over}%** (target ≤ 10). No verdict: ${m.noVerdict}.`,
+  `Cases: ${m.n} of ${cases.length}${pending ? ` (${pending} still pending — free AI quota ran out; the run resumes from a cache)` : ""}${only || limit ? " (subset)" : ""}. Exact: **${m.exact}%** (target ≥ 70). Within one level: **${m.within1}%** (target ≥ 95). Over-scoring: **${m.over}%** (target ≤ 10). No verdict: ${m.noVerdict}.`,
   `Result: **${m.passes ? "meets all targets" : "does not meet all targets"}**.`,
   "",
   "The 40 cases are original synthetic interviews; each intended verdict is a written judgement of what a calibrated interviewer would decide, not a real hiring outcome.",
@@ -68,4 +82,4 @@ fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, `${date}-${tag}.md`), md);
 fs.writeFileSync(path.join(dir, `${date}-${tag}.json`), JSON.stringify({ date, providers, metrics: m, rows }, null, 2) + "\n");
 console.log(`\nexact ${m.exact}% · within one ${m.within1}% · over-scoring ${m.over}% · no verdict ${m.noVerdict} → docs/evals/${date}-${tag}.md`);
-if (!mock && !(only || limit) && !m.passes) process.exitCode = 1;
+if (!mock && !(only || limit) && !pending && !m.passes) process.exitCode = 1;
