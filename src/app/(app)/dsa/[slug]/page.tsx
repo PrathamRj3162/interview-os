@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Play, Swords } from "lucide-react";
 import { Card, Badge } from "@/components/ui/card";
+import { patternOf, patternTitle, prereqChain } from "@/lib/dsa/path";
 import { buttonClasses } from "@/components/ui/button";
 import { ProblemPanel } from "@/components/dsa/panels";
 import { requireUser } from "@/lib/supabase/server";
-import { getProblem } from "@/lib/dsa/bank";
+import { getProblem, PROBLEMS, PROBLEM_BY_SLUG } from "@/lib/dsa/bank";
 import { PATTERNS } from "@/lib/dsa/patterns";
 import { STRESS } from "@/lib/dsa/stress";
 
@@ -34,6 +35,9 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
           <Link href="/dsa" className="text-sm text-muted hover:text-text">← DSA academy</Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{problem.title}</h1>
           <p className="mt-1 flex flex-wrap gap-1.5">{problem.topics.map((t) => <Link key={t} href={`/dsa?topic=${encodeURIComponent(t)}`}><Badge>{t}</Badge></Link>)}{slug in STRESS && <Badge tone="info">timed worst-case test</Badge>}</p>
+          {problem.variantOf && PROBLEM_BY_SLUG[problem.variantOf] && <p className="mt-1 text-xs text-muted" data-testid="variant-of">Follow-up of <Link href={`/dsa/${problem.variantOf}`} className="underline">{PROBLEM_BY_SLUG[problem.variantOf].title}</Link></p>}
+          {PROBLEMS.some((x) => x.variantOf === problem.slug) && <p className="mt-1 text-xs text-muted">Follow-ups: {PROBLEMS.filter((x) => x.variantOf === problem.slug).map((x, i) => <span key={x.slug}>{i ? ", " : ""}<Link href={`/dsa/${x.slug}`} className="underline">{x.title}</Link></span>)}</p>}
+          <p className="mt-1 text-xs text-muted" data-testid="problem-pattern">Pattern: {patternTitle(patternOf(problem))}{prereqChain(patternOf(problem)).length ? ` · learn first: ${prereqChain(patternOf(problem)).map(patternTitle).join(", ")}` : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={practice} className={buttonClasses("primary", "sm")}><Play className="size-4" aria-hidden />Practise (hints on)</Link>

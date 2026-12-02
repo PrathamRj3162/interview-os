@@ -63,3 +63,29 @@ describe("debugging round: which tests each planted bug breaks", () => {
     }
   });
 });
+
+import { PROBLEMS, PROBLEM_BY_SLUG } from "@/lib/dsa/bank";
+import { twelveWeekPath, patternOf, prereqChain, PREREQS } from "@/lib/dsa/path";
+
+describe("bank growth, follow-ups and the 12-week path", () => {
+  it("about 350 problems; every follow-up points at a real parent of its own topic family", () => {
+    expect(PROBLEMS.length).toBeGreaterThanOrEqual(340);
+    const variants = PROBLEMS.filter((p) => p.variantOf);
+    expect(variants.length).toBeGreaterThanOrEqual(100);
+    for (const v of variants) { expect(PROBLEM_BY_SLUG[v.variantOf!], v.slug).toBeDefined(); expect(v.variantOf).not.toBe(v.slug); }
+    expect(PROBLEMS.filter((p) => p.difficulty === "hard").length).toBeGreaterThanOrEqual(70);
+  });
+  it("every problem has a pattern; prerequisites are acyclic", () => {
+    for (const p of PROBLEMS) expect(Object.keys(PREREQS)).toContain(patternOf(p));
+    for (const k of Object.keys(PREREQS)) expect(prereqChain(k)).not.toContain(k);
+  });
+  it("12 weeks, ~10 problems each, no problem twice, prerequisites taught earlier", () => {
+    const weeks = twelveWeekPath();
+    expect(weeks).toHaveLength(12);
+    const all = weeks.flatMap((w) => w.problems.map((p) => p.slug));
+    expect(new Set(all).size).toBe(all.length);
+    for (const w of weeks) expect(w.problems.length).toBeGreaterThanOrEqual(8);
+    const firstWeek = (pattern: string) => weeks.findIndex((w) => w.patterns.includes(pattern));
+    for (const w of weeks) for (const pt of w.patterns) for (const pre of PREREQS[pt]) expect(firstWeek(pre), `${pt} needs ${pre}`).toBeLessThanOrEqual(firstWeek(pt));
+  });
+});

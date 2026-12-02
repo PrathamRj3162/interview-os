@@ -120,6 +120,8 @@ export type DsaPrompt = {
   phase: string; phaseGoal: string; phases: string;
   language: string; code: string; diff: string; facts: string[]; hintsUsed: number;
   elapsedShare: number;
+  /** A real follow-up variant of this problem (it has its own tests in the bank). */
+  followUp?: string;
 };
 
 function dsaSection(iv: InterviewRow, d: DsaPrompt) {
@@ -137,6 +139,7 @@ function dsaSection(iv: InterviewRow, d: DsaPrompt) {
       ? "- Never write code, never dictate lines, never name the algorithm they should use. If their code has a bug, ask a question that makes them look at that area."
       : `- Practice mode: you may give a small nudge when they are stuck, but never full code. Hints used so far: ${d.hintsUsed}/3.`,
     "- Ground every remark about their code in the code and run results below; don't invent test results.",
+    d.followUp && ["complexity", "wrap"].includes(d.phase) ? `- Follow-up you may ask once their solution works (a real variant in our bank; discuss the approach, no new code needed): ${d.followUp}` : "",
   ].filter(Boolean).join("\n");
 }
 

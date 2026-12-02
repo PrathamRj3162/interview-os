@@ -39,7 +39,7 @@ export default async function DsaAcademyPage({ searchParams }: { searchParams: P
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">DSA academy</h1>
-        <p className="text-sm text-muted">{PROBLEMS.length} problems with hidden tests, {PATTERNS.length} pattern guides. Every problem opens as a live-coding round with the interviewer. Solved {solved}/{PROBLEMS.length}.</p>
+        <p className="text-sm text-muted">{PROBLEMS.length} problems with hidden tests, {PATTERNS.length} pattern guides. Every problem opens as a live-coding round with the interviewer. Solved {solved}/{PROBLEMS.length}. <Link href="/dsa/path" className="text-accent underline">Follow the 12-week path →</Link></p>
       </div>
 
       <section aria-labelledby="patterns-h">

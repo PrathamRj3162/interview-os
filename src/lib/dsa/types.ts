@@ -36,6 +36,8 @@ export type Problem = {
   examples: Example[];
   /** Set by the server when Submit includes a timed worst-case input. */
   hasStress?: boolean;
+  /** A follow-up variant of this bank problem (asked after the parent is solved). */
+  variantOf?: string;
 };
 
 export type ExecStatus = "ok" | "compile_error" | "runtime_error" | "timeout" | "unavailable";

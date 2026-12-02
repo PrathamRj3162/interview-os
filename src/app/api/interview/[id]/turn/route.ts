@@ -1,3 +1,4 @@
+import { PROBLEMS } from "@/lib/dsa/bank";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, createAdminClient } from "@/lib/supabase/server";
@@ -201,6 +202,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       language: LANG_LABELS[ws.language], code: ws.code, diff, facts: describeEvents(recent),
       hintsUsed: events.filter((e) => e.type === "hint").length,
       elapsedShare: 1 - left / iv.duration_min,
+      followUp: (() => { const v = PROBLEMS.find((x) => x.variantOf === dsa.problem.slug); return v ? `"${v.title}": ${v.statement}` : undefined; })(),
     };
   }
   // System design phase machine: time-boxed phases driven by the server, plus an AI-requested early advance.
