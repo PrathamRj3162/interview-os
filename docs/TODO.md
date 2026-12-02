@@ -18,10 +18,16 @@
 
 ## In progress — hiring-standard upgrade (approved 2026-11-25)
 - [x] Phase A: system design v2 — content gate, whiteboard, design phases, rubric v2 + coverage + red flags, 24 cases, 25 primers, estimation trainer, design fundamentals drill (v0.11.0). New content is draft until approved on /review.
-- [x] Phase B: machine coding round + LLD lab (v0.12.0) · [x] C: CS fundamentals v2 (v0.13.0) · [x] D: OA + aptitude (v0.14.0) · [x] E: behavioural + loops (v0.15.0) · [x] F: DSA extras (v0.16.0) · [x] G: AI-assisted coding round (v0.17.0)
+- [x] Phase B: machine coding round + LLD lab (v0.12.0) · [x] C: CS fundamentals v2 (v0.13.0) · [x] D: OA + aptitude (v0.14.0) · [x] E: behavioural + loops (v0.15.0) · [x] F: DSA extras (v0.16.0) · [x] G: AI-assisted coding round (v0.17.0) · [x] AI round v2 foundation: pack contract + gate, Node and Java stacks, nonce grader for all stacks, stack picker, 28-flaw library with CI gates (v0.19.0)
 - [x] After A–G: report debrief upgrade (v0.18.0) — scorecard format (signal/concern/next-level bar, confidence, level estimate, advance yes/no, what wasn't measured), facts from code incl. complexity check, model answers only from verified content, validated drill links, anti-fluff linter + citation filter, two-pass auditor, 40-interview calibration set + `npm run eval:reports` (targets ≥70% exact, ≥95% within one, ≤10% over-scoring), per-round realism, honest trends + outcome logging. Plan and calibration-set outline go to the owner for approval first.
 
 ## Open
+- [ ] AI round v2 (docs/AI-ASSISTED-ROUND-v2.md §9):
+  - V2-2: UNGUARDED and REVIEWER assistant modes (items 75–80);
+  - V2-3: feed the 28-flaw library into the DSA copilot by language and problem family (today the copilot uses the bank's own mutants);
+  - V2-4: the 18-pack catalogue (Django only after a Pyodide spike);
+  - V2-5: feature-build, code-review and perf-fix formats, plus a React/SQL spike;
+  - also: 7-day retake cooldown with a "practice replay" option (item 74), and incremental results when a process is killed (item 68).
 - [ ] Resume version comparison and role-specific resume export
 - [ ] Email notifications (needs a free SMTP sender; in-app bell only for now)
 - [ ] Self-hosted Judge0 (public CE is shared and rate-limited)

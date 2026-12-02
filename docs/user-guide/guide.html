@@ -276,8 +276,8 @@
 
 <h2 class="break">12g. AI-assisted coding round</h2>
 <ul>
-  <li><b>Repo round:</b> open <i>AI-assisted round</i>, choose AI-ON (a helper) or AI-OFF, and fix a small web app so its failing tests pass within 60 minutes. Don't change the tests: they're restored when you submit.</li>
-  <li><b>Run all visible tests</b> runs in your browser. <b>Submit</b> grades your app on the server with the visible tests and hidden tests you never see.</li>
+  <li><b>Repo round:</b> open <i>AI-assisted round</i> and pick a stack: Python Flask, Node.js or Java 17. Java is shaped like Spring but uses the plain JDK. Pick the one you can debug without docs, because the stack is locked once you start. Each card shows your past minutes per fixed bug for that stack. Choose AI-ON (a helper) or AI-OFF, then fix the app so its failing tests pass within 60 minutes. Don't change the tests or the test runner: they're restored when you submit. At least one bug is only in the README, not in the ticket.</li>
+  <li><b>Run all visible tests</b> runs in your browser for Flask. For Node and Java it runs on the free code judge (one run every 8 seconds; Java shows "compiling…"). <b>Submit</b> grades your app on the server with the visible tests and hidden tests you never see. A compile error shows the compiler's message and counts every test as failed.</li>
   <li><b>The assistant</b> explains code and tests and points to files, but in hint-only mode it won't write the fix. It sees only the README, the ticket, the tests and the file you have open.</li>
   <li><b>The report</b> shows your score (mostly tests, plus a process score for good habits like running the whole suite and checking the assistant's claims), which planted bugs you fixed, and how you used the assistant.</li>
   <li><b>DSA with an AI copilot:</b> the copilot can write code, but it's sometimes wrong on purpose. Test what it gives you; the report shows which mistakes you caught.</li>

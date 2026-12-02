@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.19.0 — 2026-12-03 · AI-assisted round v2: Node.js and Java stacks
+- **Three stacks:**
+  - **Python Flask** (bookshelf-flask);
+  - **Node.js** (orders-node: 201 vs 200, float money, mass assignment, IDOR, pagination offset, cancel-twice, inclusive date range);
+  - **Java 17** (wallet-java, Spring-shaped plain JDK: `Long ==` identity, `BigDecimal.equals`, overdraft boundary, idempotency key ignored, non-atomic transfer, missing 404, sub-paisa scale).
+  - Each pack has 7 planted bugs, one visible test per bug, and 18–56 hidden edge-case tests (auth, type confusion, bounds, UTC day boundaries, idempotency, 400-thread concurrency).
+- **One pack contract and one gate:**
+  - `scripts/verify_pack.py` checks every pack in CI (Python, Node and Java toolchains). It proves each bug breaks exactly one visible test, fixing any one raises the score by exactly 1, the suite is order-independent and deterministic, and at least one bug is README-only.
+  - The candidate view is checked for leaks.
+  - `scripts/pack_map.py` writes the bug → test map. A generic build step emits server-only modules, so hidden tests never reach the browser.
+- **Official grading for all stacks on the free Judge0:** Python 3.12, Node 22 and JDK 17. The original runner and tests are restored before grading.
+  - A one-time nonce is read before any candidate code loads, so a fake results line printed by app code never counts.
+  - Compile errors, crashes and time-limit kills are reported as such, not as server errors.
+  - `scripts/judge0-smoke.mts` checks all of this live.
+- **Run visible tests:** Flask runs in your browser (Pyodide). Node and Java run on the code judge, with visible tests only, at most one run every 8 s and 60 per round, logged on the server.
+- **Stack picker:**
+  - "Pick the stack you can debug without docs";
+  - your past minutes per fixed bug for each stack;
+  - the stack is locked once you start;
+  - the Java pack is labelled Spring-shaped, not Spring Boot.
+- **Assistant:** knows the pack's stack and never switches language. Hidden test names from every language are on the denylist. Citations work for `.js` and `.java` files.
+- **Report:** marks README-only bugs and shows compile and crash output.
+- **DSA flaw library (28):** Python 14, JavaScript 6, Java 5, C++ 3. Each flaw passes its sample and fails at least one edge case; all four gates run in CI.
+- **CI** now fails if any commit message carries a co-author trailer.
+
 ## 0.18.0 — 2026-12-02 · Report debrief upgrade
 - **Scorecard on every report:**
   - per competency: a rating, the **signal** (a verified quote), the **concern** and the **next-level bar**;
