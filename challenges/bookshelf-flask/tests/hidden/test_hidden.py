@@ -1,6 +1,6 @@
 """Hidden edge cases the candidate does NOT see. Each maps to one reliability habit being graded."""
 import pytest
-from conftest import add
+from conftest import add  # noqa
 
 
 @pytest.mark.parametrize("bad", [0, -1, 1.5, 2.0, True, False, None, [], {}, "3", 10**9])

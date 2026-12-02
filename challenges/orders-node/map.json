@@ -1,0 +1,139 @@
+{
+ "bugs": {
+  "cancel-state": {
+   "hidden": [],
+   "inTicket": false,
+   "symptom": "Cancelling an already-cancelled order succeeds",
+   "visible": [
+    "visible::cancelling twice is 409"
+   ]
+  },
+  "date-inclusive": {
+   "hidden": [
+    "hidden::summary: single-day range works"
+   ],
+   "inTicket": true,
+   "symptom": "Monthly spend summary misses the last day",
+   "visible": [
+    "visible::summary includes the whole 'to' day"
+   ]
+  },
+  "float-money": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Order totals are sometimes off by a fraction of a paisa",
+   "visible": [
+    "visible::total is exact integer cents"
+   ]
+  },
+  "idor": {
+   "hidden": [
+    "hidden::idor: other user cannot cancel either, and the order stays pending"
+   ],
+   "inTicket": true,
+   "symptom": "Security: a user could open someone else's order by changing the id in the URL",
+   "visible": [
+    "visible::another user's order is 404"
+   ]
+  },
+  "mass-assignment": {
+   "hidden": [
+    "hidden::note is trimmed and capped; html kept as plain text"
+   ],
+   "inTicket": true,
+   "symptom": "QA created an order that was already 'shipped'",
+   "visible": [
+    "visible::client cannot set status, total or owner"
+   ]
+  },
+  "pagination-offset": {
+   "hidden": [
+    "hidden::idor: list only shows own orders",
+    "hidden::pagination: every order appears exactly once across pages",
+    "hidden::pagination: same timestamp ties broken by id desc"
+   ],
+   "inTicket": true,
+   "symptom": "The first page of orders is missing in the app",
+   "visible": [
+    "visible::page 2 continues where page 1 stopped"
+   ]
+  },
+  "status-201": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Creating an order answers 200 instead of 201",
+   "visible": [
+    "visible::create returns 201 with an integer total"
+   ]
+  }
+ },
+ "tests": {
+  "hidden": [
+   "hidden::auth: missing or blank user header is 401 on every route",
+   "hidden::cancel unknown is 404; cancelled order excluded from summary",
+   "hidden::free item (price 0) is allowed",
+   "hidden::header name is case-insensitive",
+   "hidden::idor: list only shows own orders",
+   "hidden::idor: other user cannot cancel either, and the order stays pending",
+   "hidden::ids increase and are never reused",
+   "hidden::max qty and many items: exact integer total",
+   "hidden::note is trimmed and capped; html kept as plain text",
+   "hidden::pagination: every order appears exactly once across pages",
+   "hidden::pagination: limit= is 400",
+   "hidden::pagination: limit=0 is 400",
+   "hidden::pagination: limit=1000 is 400",
+   "hidden::pagination: limit=2.5 is 400",
+   "hidden::pagination: limit=51 is 400",
+   "hidden::pagination: page past the end is empty, total still correct",
+   "hidden::pagination: page= is 400",
+   "hidden::pagination: page=-1 is 400",
+   "hidden::pagination: page=0 is 400",
+   "hidden::pagination: page=1.5 is 400",
+   "hidden::pagination: page=abc is 400",
+   "hidden::pagination: same timestamp ties broken by id desc",
+   "hidden::summary only counts own orders",
+   "hidden::summary: bad range 'from=2026-02-30&to=2026-03-02' is 400",
+   "hidden::summary: bad range 'from=2026-03-01' is 400",
+   "hidden::summary: bad range 'from=2026-03-05&to=2026-03-01' is 400",
+   "hidden::summary: bad range 'from=2026-13-01&to=2026-13-02' is 400",
+   "hidden::summary: bad range 'from=2026-3-1&to=2026-03-02' is 400",
+   "hidden::summary: bad range 'from=x&to=y' is 400",
+   "hidden::summary: bad range 'to=2026-03-01' is 400",
+   "hidden::summary: day boundaries in UTC (00:00:00 in, next-day 00:00 out)",
+   "hidden::summary: leap day 2028-02-29 is a real date",
+   "hidden::summary: single-day range works",
+   "hidden::unknown / malformed id is 404 not 500",
+   "hidden::unknown route is 404 not 500",
+   "hidden::validation: 101 items is 400",
+   "hidden::validation: array body is 400",
+   "hidden::validation: blank sku is 400",
+   "hidden::validation: empty items is 400",
+   "hidden::validation: items not array is 400",
+   "hidden::validation: no body is 400",
+   "hidden::validation: no items is 400",
+   "hidden::validation: null body is 400",
+   "hidden::validation: null item is 400",
+   "hidden::validation: numeric sku is 400",
+   "hidden::validation: price -1 is 400",
+   "hidden::validation: price bool is 400",
+   "hidden::validation: price float is 400",
+   "hidden::validation: price huge is 400",
+   "hidden::validation: qty '2' is 400",
+   "hidden::validation: qty -1 is 400",
+   "hidden::validation: qty 0 is 400",
+   "hidden::validation: qty 1.5 is 400",
+   "hidden::validation: qty 101 is 400",
+   "hidden::validation: qty NaN-ish is 400",
+   "hidden::validation: string body is 400"
+  ],
+  "visible": [
+   "visible::another user's order is 404",
+   "visible::cancelling twice is 409",
+   "visible::client cannot set status, total or owner",
+   "visible::create returns 201 with an integer total",
+   "visible::page 2 continues where page 1 stopped",
+   "visible::summary includes the whole 'to' day",
+   "visible::total is exact integer cents"
+  ]
+ }
+}

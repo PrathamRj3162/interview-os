@@ -1,0 +1,58 @@
+[
+ {
+  "id": "validation-500",
+  "file": "app/routes.py",
+  "old": "if isinstance(copies, bool) or not isinstance(copies, int) or not 1 <= copies <= MAX_COPIES:\n        return error(f\"copies must be an integer between 1 and {MAX_COPIES}\", 400)\n    key = norm_isbn",
+  "new": "copies = int(copies)\n    key = norm_isbn",
+  "symptom": "POST /books with copies=\"abc\" crashes with a 500",
+  "inTicket": true
+ },
+ {
+  "id": "no-404",
+  "file": "app/routes.py",
+  "old": "    book = store().books.get(book_id)\n    if book is None:\n        return error(\"book not found\", 404)\n    return jsonify(public(book))",
+  "new": "    book = store().books.get(book_id) or {\"id\": book_id, \"title\": \"\", \"author\": \"\", \"isbn\": \"\", \"copies\": 0, \"available\": 0}\n    return jsonify(public(book))",
+  "symptom": "GET /books/<unknown id> returns 200 with an empty book",
+  "inTicket": true
+ },
+ {
+  "id": "not-saved",
+  "file": "app/routes.py",
+  "old": "    book[\"copies\"] = copies\n    book[\"available\"] = copies - on_loan\n    return jsonify(public(book))",
+  "new": "    book = dict(book)\n    book[\"copies\"] = copies\n    book[\"available\"] = copies - on_loan\n    return jsonify(public(book))",
+  "symptom": "PATCH returns the new copies, but a later GET shows the old value",
+  "inTicket": true
+ },
+ {
+  "id": "isbn-normalise",
+  "file": "app/routes.py",
+  "old": "if any(norm_isbn(b[\"isbn\"]) == key for b in store().books.values()):",
+  "new": "if any(b[\"isbn\"] == isbn for b in store().books.values()):",
+  "symptom": "the same ISBN typed with hyphens is accepted twice",
+  "inTicket": true
+ },
+ {
+  "id": "search-sort",
+  "file": "app/routes.py",
+  "old": "    q = (request.args.get(\"q\") or \"\").strip().casefold()",
+  "new": "    q = (request.args.get(\"q\") or \"\").strip()",
+  "symptom": "search for \"a\" misses \"Apple\"; sorting is wrong",
+  "inTicket": true
+ },
+ {
+  "id": "sort-direction",
+  "file": "app/routes.py",
+  "old": "reverse=(order == \"desc\"))",
+  "new": "reverse=(order == \"asc\"))",
+  "symptom": "(part of the same ticket line) asc/desc are swapped",
+  "inTicket": false
+ },
+ {
+  "id": "wrong-route",
+  "file": "app/routes.py",
+  "old": "@bp.post(\"/books/<int:book_id>/checkout\")",
+  "new": "@bp.post(\"/book/<int:book_id>/checkout\")",
+  "symptom": "POST /books/<id>/checkout returns 404",
+  "inTicket": true
+ }
+]

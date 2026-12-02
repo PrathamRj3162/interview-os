@@ -1,0 +1,2 @@
+{ "slug": "orders-node", "title": "Orders API: fix the regressions", "stack": "node", "minutes": 60, "run": ["node", "run_tests.js"],
+  "judge0": { "language": "JavaScript (Node.js 18+)", "bundle": "concatenate src/*.js + tests + run_tests.js into one file via the pack bundler; require() shimmed" } }

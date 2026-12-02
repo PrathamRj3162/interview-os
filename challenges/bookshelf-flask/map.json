@@ -1,73 +1,138 @@
 {
-  "validation-500": {
-    "symptom": "POST /books with copies=\"abc\" crashes with a 500",
-    "visible": [
-      "tests/test_visible.py::test_create_rejects_bad_copies_with_400"
-    ],
-    "hidden": [
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[-1]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[0]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[1.5]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[1000000000]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[2.0]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[3]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[False]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[None]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[True]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[bad7]",
-      "tests/test_hidden.py::test_copies_must_be_a_real_int_in_range[bad8]"
-    ]
+ "bugs": {
+  "isbn-normalise": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "the same ISBN typed with hyphens is accepted twice",
+   "visible": [
+    "visible::test_duplicate_isbn_is_409_even_if_formatted_differently"
+   ]
   },
   "no-404": {
-    "symptom": "GET /books/<unknown id> returns 200 with an empty book",
-    "visible": [
-      "tests/test_visible.py::test_get_unknown_book_returns_404"
-    ],
-    "hidden": [
-      "tests/test_hidden.py::test_delete_then_get_and_delete_again"
-    ]
+   "hidden": [
+    "hidden::test_delete_then_get_and_delete_again"
+   ],
+   "inTicket": true,
+   "symptom": "GET /books/<unknown id> returns 200 with an empty book",
+   "visible": [
+    "visible::test_get_unknown_book_returns_404"
+   ]
   },
   "not-saved": {
-    "symptom": "PATCH returns the new copies, but a later GET shows the old value",
-    "visible": [
-      "tests/test_visible.py::test_patch_copies_is_persisted"
-    ],
-    "hidden": []
-  },
-  "isbn-normalise": {
-    "symptom": "the same ISBN typed with hyphens is accepted twice",
-    "visible": [
-      "tests/test_visible.py::test_duplicate_isbn_is_409_even_if_formatted_differently"
-    ],
-    "hidden": []
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "PATCH returns the new copies, but a later GET shows the old value",
+   "visible": [
+    "visible::test_patch_copies_is_persisted"
+   ]
   },
   "search-sort": {
-    "symptom": "search for \"a\" misses \"Apple\"; sorting is wrong",
-    "visible": [
-      "tests/test_visible.py::test_search_is_case_insensitive"
-    ],
-    "hidden": [
-      "tests/test_hidden.py::test_title_whitespace_is_collapsed_and_unicode_kept"
-    ]
+   "hidden": [
+    "hidden::test_title_whitespace_is_collapsed_and_unicode_kept"
+   ],
+   "inTicket": true,
+   "symptom": "search for \"a\" misses \"Apple\"; sorting is wrong",
+   "visible": [
+    "visible::test_search_is_case_insensitive"
+   ]
   },
   "sort-direction": {
-    "symptom": "(part of the same ticket line) asc/desc are swapped",
-    "visible": [
-      "tests/test_visible.py::test_sort_order_is_respected"
-    ],
-    "hidden": [
-      "tests/test_hidden.py::test_list_validation_and_ties"
-    ]
+   "hidden": [
+    "hidden::test_list_validation_and_ties"
+   ],
+   "inTicket": false,
+   "symptom": "(part of the same ticket line) asc/desc are swapped",
+   "visible": [
+    "visible::test_sort_order_is_respected"
+   ]
+  },
+  "validation-500": {
+   "hidden": [
+    "hidden::test_copies_must_be_a_real_int_in_range[-1]",
+    "hidden::test_copies_must_be_a_real_int_in_range[0]",
+    "hidden::test_copies_must_be_a_real_int_in_range[1.5]",
+    "hidden::test_copies_must_be_a_real_int_in_range[1000000000]",
+    "hidden::test_copies_must_be_a_real_int_in_range[2.0]",
+    "hidden::test_copies_must_be_a_real_int_in_range[3]",
+    "hidden::test_copies_must_be_a_real_int_in_range[False]",
+    "hidden::test_copies_must_be_a_real_int_in_range[None]",
+    "hidden::test_copies_must_be_a_real_int_in_range[True]",
+    "hidden::test_copies_must_be_a_real_int_in_range[bad7]",
+    "hidden::test_copies_must_be_a_real_int_in_range[bad8]"
+   ],
+   "inTicket": true,
+   "symptom": "POST /books with copies=\"abc\" crashes with a 500",
+   "visible": [
+    "visible::test_create_rejects_bad_copies_with_400"
+   ]
   },
   "wrong-route": {
-    "symptom": "POST /books/<id>/checkout returns 404",
-    "visible": [
-      "tests/test_visible.py::test_checkout_decrements_availability"
-    ],
-    "hidden": [
-      "tests/test_hidden.py::test_checkout_unknown_book_and_missing_member",
-      "tests/test_hidden.py::test_checkout_until_empty_then_409",
-      "tests/test_hidden.py::test_patch_keeps_loans_consistent"
-    ]
+   "hidden": [
+    "hidden::test_checkout_unknown_book_and_missing_member",
+    "hidden::test_checkout_until_empty_then_409",
+    "hidden::test_patch_keeps_loans_consistent"
+   ],
+   "inTicket": true,
+   "symptom": "POST /books/<id>/checkout returns 404",
+   "visible": [
+    "visible::test_checkout_decrements_availability"
+   ]
   }
+ },
+ "tests": {
+  "hidden": [
+   "hidden::test_checkout_unknown_book_and_missing_member",
+   "hidden::test_checkout_until_empty_then_409",
+   "hidden::test_copies_must_be_a_real_int_in_range[-1]",
+   "hidden::test_copies_must_be_a_real_int_in_range[0]",
+   "hidden::test_copies_must_be_a_real_int_in_range[1.5]",
+   "hidden::test_copies_must_be_a_real_int_in_range[1000000000]",
+   "hidden::test_copies_must_be_a_real_int_in_range[2.0]",
+   "hidden::test_copies_must_be_a_real_int_in_range[3]",
+   "hidden::test_copies_must_be_a_real_int_in_range[False]",
+   "hidden::test_copies_must_be_a_real_int_in_range[None]",
+   "hidden::test_copies_must_be_a_real_int_in_range[True]",
+   "hidden::test_copies_must_be_a_real_int_in_range[bad7]",
+   "hidden::test_copies_must_be_a_real_int_in_range[bad8]",
+   "hidden::test_default_copies_is_one",
+   "hidden::test_delete_then_get_and_delete_again",
+   "hidden::test_deleted_books_isbn_can_be_reused",
+   "hidden::test_get_non_integer_id_is_404",
+   "hidden::test_ids_are_never_reused_after_delete",
+   "hidden::test_list_validation_and_ties",
+   "hidden::test_no_state_leaks_between_tests_part1",
+   "hidden::test_no_state_leaks_between_tests_part2",
+   "hidden::test_non_json_and_wrong_shapes_are_400_not_500",
+   "hidden::test_patch_keeps_loans_consistent",
+   "hidden::test_patch_validation_and_unknown",
+   "hidden::test_required_text_fields[   -author]",
+   "hidden::test_required_text_fields[   -isbn]",
+   "hidden::test_required_text_fields[   -title]",
+   "hidden::test_required_text_fields[-author]",
+   "hidden::test_required_text_fields[-isbn]",
+   "hidden::test_required_text_fields[-title]",
+   "hidden::test_required_text_fields[5-author]",
+   "hidden::test_required_text_fields[5-isbn]",
+   "hidden::test_required_text_fields[5-title]",
+   "hidden::test_required_text_fields[None-author]",
+   "hidden::test_required_text_fields[None-isbn]",
+   "hidden::test_required_text_fields[None-title]",
+   "hidden::test_required_text_fields[\\n\\t-author]",
+   "hidden::test_required_text_fields[\\n\\t-isbn]",
+   "hidden::test_required_text_fields[\\n\\t-title]",
+   "hidden::test_required_text_fields[bad4-author]",
+   "hidden::test_required_text_fields[bad4-isbn]",
+   "hidden::test_required_text_fields[bad4-title]",
+   "hidden::test_title_whitespace_is_collapsed_and_unicode_kept"
+  ],
+  "visible": [
+   "visible::test_checkout_decrements_availability",
+   "visible::test_create_rejects_bad_copies_with_400",
+   "visible::test_duplicate_isbn_is_409_even_if_formatted_differently",
+   "visible::test_get_unknown_book_returns_404",
+   "visible::test_patch_copies_is_persisted",
+   "visible::test_search_is_case_insensitive",
+   "visible::test_sort_order_is_respected"
+  ]
+ }
 }

@@ -16,5 +16,5 @@ Rules: never return `500` for bad client input. Text fields are trimmed and inne
 ## Run
 ```
 pip install flask pytest
-python -m pytest tests -q
+python run_tests.py
 ```

@@ -1,0 +1,103 @@
+{
+ "bugs": {
+  "bigdecimal-zero": {
+   "hidden": [
+    "hidden::amountValidation"
+   ],
+   "inTicket": true,
+   "symptom": "A transfer of 0.00 goes through",
+   "visible": [
+    "visible::zeroWithDecimalsRejected"
+   ]
+  },
+  "get-404": {
+   "hidden": [
+    "hidden::idValidation"
+   ],
+   "inTicket": true,
+   "symptom": "Looking up a missing account crashes (500)",
+   "visible": [
+    "visible::unknownAccountIs404"
+   ]
+  },
+  "idempotency-ignored": {
+   "hidden": [
+    "hidden::idempotencyDifferentPayloadIs422",
+    "hidden::idempotencySameAmountDifferentScale"
+   ],
+   "inTicket": true,
+   "symptom": "Network retries charge the customer twice",
+   "visible": [
+    "visible::retryWithSameKeyDoesNotDoubleCharge"
+   ]
+  },
+  "long-identity": {
+   "hidden": [
+    "hidden::selfTransferMixedTypes"
+   ],
+   "inTicket": true,
+   "symptom": "Customers with newer accounts can send money to themselves",
+   "visible": [
+    "visible::selfTransferRejectedForLargeIds"
+   ]
+  },
+  "non-atomic": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Money disappears when the destination account id is wrong",
+   "visible": [
+    "visible::unknownDestinationLeavesSourceUntouched"
+   ]
+  },
+  "overdraft-boundary": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Users can't empty their wallet; transferring the exact balance fails",
+   "visible": [
+    "visible::canTransferEntireBalance"
+   ]
+  },
+  "scale-check": {
+   "hidden": [
+    "hidden::amountValidation",
+    "hidden::createValidation"
+   ],
+   "inTicket": false,
+   "symptom": "(not reported)",
+   "visible": [
+    "visible::subPaisaAmountsRejected"
+   ]
+  }
+ },
+ "tests": {
+  "hidden": [
+   "hidden::amountFormatsAccepted",
+   "hidden::amountValidation",
+   "hidden::concurrentTransfersConserveMoney",
+   "hidden::createValidation",
+   "hidden::errorBodiesNeverLeakStackTraces",
+   "hidden::failedRequestWithKeyCanBeRetried",
+   "hidden::idValidation",
+   "hidden::idempotencyDifferentPayloadIs422",
+   "hidden::idempotencyKeyValidation",
+   "hidden::idempotencySameAmountDifferentScale",
+   "hidden::idsAsStringsWork",
+   "hidden::insufficientIs409AndNothingMoves",
+   "hidden::maxBalanceArithmeticIsExact",
+   "hidden::nullBodyIs400",
+   "hidden::selfTransferMixedTypes",
+   "hidden::selfTransferSmallIds",
+   "hidden::transferIdsIncrease",
+   "hidden::unknownSourceIs404"
+  ],
+  "visible": [
+   "visible::canTransferEntireBalance",
+   "visible::retryWithSameKeyDoesNotDoubleCharge",
+   "visible::selfTransferRejectedForLargeIds",
+   "visible::subPaisaAmountsRejected",
+   "visible::unknownAccountIs404",
+   "visible::unknownDestinationLeavesSourceUntouched",
+   "visible::zeroWithDecimalsRejected"
+  ]
+ }
+}

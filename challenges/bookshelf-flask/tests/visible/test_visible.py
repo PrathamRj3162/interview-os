@@ -1,5 +1,5 @@
 """The 7 tests the candidate sees (the ticket lists the symptoms; the README is the contract)."""
-from conftest import add
+from conftest import add  # noqa
 
 
 def test_create_rejects_bad_copies_with_400(client):

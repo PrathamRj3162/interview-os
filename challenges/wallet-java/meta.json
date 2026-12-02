@@ -1,0 +1,2 @@
+{ "slug": "wallet-java", "title": "Wallet transfers: fix the regressions", "stack": "java", "minutes": 60, "run": ["sh", "run.sh"],
+  "judge0": { "language": "Java (OpenJDK 17+)", "bundle": "merge all classes into one Main.java (non-public classes) + runner main; Judge0 runs a single file" } }

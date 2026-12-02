@@ -1,0 +1,58 @@
+[
+ {
+  "id": "status-201",
+  "file": "src/routes/orders.js",
+  "old": "return { status: 201, body: order };",
+  "new": "return { body: order };",
+  "symptom": "Creating an order answers 200 instead of 201",
+  "inTicket": true
+ },
+ {
+  "id": "float-money",
+  "file": "src/routes/orders.js",
+  "old": "total += item.priceCents * item.qty;",
+  "new": "total += (item.priceCents / 100) * item.qty * 100; // rupees then back to cents",
+  "symptom": "Order totals are sometimes off by a fraction of a paisa",
+  "inTicket": true
+ },
+ {
+  "id": "mass-assignment",
+  "file": "src/routes/orders.js",
+  "old": "const order = { id: store.nextId++, userId, items, note, totalCents: total, status: \"pending\", createdAt: now().toISOString() };",
+  "new": "const order = { id: store.nextId++, userId, items, note, totalCents: total, status: \"pending\", createdAt: now().toISOString(), ...body, items };",
+  "symptom": "QA created an order that was already 'shipped'",
+  "inTicket": true
+ },
+ {
+  "id": "idor",
+  "file": "src/routes/orders.js",
+  "old": "if (!o || o.userId !== userId) throw new HttpError(404, \"order not found\");",
+  "new": "if (!o) throw new HttpError(404, \"order not found\");",
+  "symptom": "Security: a user could open someone else's order by changing the id in the URL",
+  "inTicket": true
+ },
+ {
+  "id": "pagination-offset",
+  "file": "src/routes/orders.js",
+  "old": "const start = (page - 1) * limit;",
+  "new": "const start = page * limit;",
+  "symptom": "The first page of orders is missing in the app",
+  "inTicket": true
+ },
+ {
+  "id": "cancel-state",
+  "file": "src/routes/orders.js",
+  "old": "if (o.status !== \"pending\") throw",
+  "new": "if (o.status === \"shipped\") throw",
+  "symptom": "Cancelling an already-cancelled order succeeds",
+  "inTicket": false
+ },
+ {
+  "id": "date-inclusive",
+  "file": "src/routes/orders.js",
+  "old": "const end = new Date(to.getTime() + 86_400_000); // inclusive: the whole `to` day",
+  "new": "const end = to;",
+  "symptom": "Monthly spend summary misses the last day",
+  "inTicket": true
+ }
+]

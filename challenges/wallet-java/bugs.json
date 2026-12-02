@@ -1,0 +1,58 @@
+[
+ {
+  "id": "get-404",
+  "file": "src/WalletController.java",
+  "old": "new Response(200, service.get(parseId(id)).toMap())",
+  "new": "new Response(200, service.find(parseId(id)).toMap())",
+  "symptom": "Looking up a missing account crashes (500)",
+  "inTicket": true
+ },
+ {
+  "id": "long-identity",
+  "file": "src/WalletService.java",
+  "old": "if (fromId.equals(toId))",
+  "new": "if (fromId == toId)",
+  "symptom": "Customers with newer accounts can send money to themselves",
+  "inTicket": true
+ },
+ {
+  "id": "bigdecimal-zero",
+  "file": "src/WalletController.java",
+  "old": "if (allowZero ? v.signum() < 0 : v.signum() <= 0)",
+  "new": "if (allowZero ? v.signum() < 0 : v.equals(BigDecimal.ZERO))",
+  "symptom": "A transfer of 0.00 goes through",
+  "inTicket": true
+ },
+ {
+  "id": "overdraft-boundary",
+  "file": "src/WalletService.java",
+  "old": "if (from.balance.compareTo(amount) < 0)",
+  "new": "if (from.balance.compareTo(amount) <= 0)",
+  "symptom": "Users can't empty their wallet; transferring the exact balance fails",
+  "inTicket": true
+ },
+ {
+  "id": "idempotency-ignored",
+  "file": "src/WalletService.java",
+  "old": "            if (previous != null) {",
+  "new": "            if (previous != null && false) {",
+  "symptom": "Network retries charge the customer twice",
+  "inTicket": true
+ },
+ {
+  "id": "non-atomic",
+  "file": "src/WalletService.java",
+  "old": "        Account to = get(toId);\n",
+  "new": "        Account to = repo.findById(toId); // lookup moved into the repository call for speed\n",
+  "symptom": "Money disappears when the destination account id is wrong",
+  "inTicket": true
+ },
+ {
+  "id": "scale-check",
+  "file": "src/WalletController.java",
+  "old": "        if (v.scale() > 2) throw new ApiException(400, \"at most 2 decimal places\");\n",
+  "new": "",
+  "symptom": "(not reported)",
+  "inTicket": false
+ }
+]
