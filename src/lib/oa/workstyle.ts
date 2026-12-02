@@ -5,12 +5,8 @@ import "server-only";
  * the reasoning behind the strongest response. Written for Interview OS; these are NOT real assessment items and no
  * company's assessment is reproduced. Server-only: the best option is the answer key.
  */
-export const LPS = [
-  "Customer Obsession", "Ownership", "Invent and Simplify", "Are Right, A Lot", "Learn and Be Curious",
-  "Hire and Develop the Best", "Insist on the Highest Standards", "Think Big", "Bias for Action", "Frugality",
-  "Earn Trust", "Dive Deep", "Have Backbone; Disagree and Commit", "Deliver Results",
-  "Strive to be Earth's Best Employer", "Success and Scale Bring Broad Responsibility",
-] as const;
+import { LPS } from "@/lib/behavioral/themes";
+export { LPS };
 export type Lp = (typeof LPS)[number];
 export type WorkStyleItem = { id: string; lp: Lp; scenario: string; options: string[]; best: number; why: string };
 

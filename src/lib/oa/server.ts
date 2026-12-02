@@ -8,7 +8,7 @@ import { deadlineOf, gradeCoding, gradeMcq, GRACE_MS, mcqItems, weakAreas, type 
 export type AttemptRow = {
   id: string; user_id: string; preset: string; status: "in_progress" | "completed"; current_section: number;
   sections: PublicSection[]; answers: Answers; results: Record<string, SectionResult>; secret: Secret;
-  tab_switches: number; judge_runs: number; last_judge_at: string | null; started_at: string; completed_at: string | null;
+  tab_switches: number; judge_runs: number; loop_id?: string | null; last_judge_at: string | null; started_at: string; completed_at: string | null;
 };
 
 export async function loadAttempt(id: string, userId: string): Promise<{ row: AttemptRow; preset: OaPreset } | null> {

@@ -18,6 +18,7 @@ export type InterviewRow = {
   company: string | null; language: string | null; duration_min: number; started_at: string;
   topic?: string | null;
   design_case?: string | null;
+  story_id?: string | null;
 };
 
 /** System design round: the case, the server-driven phase and what the interviewer may reveal. */
@@ -95,6 +96,10 @@ export type CandidateContext = {
   claims: { claim: string; risk: string | null; concern?: string }[];
   projects: { title: string; description: string | null; technologies: string[] }[];
   skills: string[];
+  /** Behavioural rounds: titles and one-line summaries of the candidate's story bank. */
+  stories?: { title: string; text: string }[];
+  /** Bar raiser / values round about one story: the story in full. */
+  focusStory?: { title: string; text: string };
 };
 
 const turnSchema = z.object({
@@ -171,11 +176,17 @@ function systemPrompt(iv: InterviewRow, ctx: CandidateContext, minutesLeft: numb
   if (fund?.items.length) lines.push(fundamentalsSection(fund));
 
   const facts: string[] = [];
-  if (ctx.claims.length && ["resume_screen", "project", "full", "company", "behavioral"].includes(iv.kind)) {
+  if (ctx.claims.length && ["resume_screen", "project", "full", "company", "behavioral", "hiring_manager"].includes(iv.kind)) {
     facts.push("Resume claims worth probing (verbatim from the resume; highest risk first):");
     for (const c of ctx.claims.slice(0, 12)) facts.push(`- [${c.risk ?? "?"}] ${c.claim}${c.concern ? ` — verify: ${c.concern}` : ""}`);
   }
-  if (ctx.projects.length && ["resume_screen", "project", "full", "company"].includes(iv.kind)) {
+  if (ctx.focusStory) {
+    facts.push(`The candidate chose to be interviewed about this story ("${ctx.focusStory.title}"). Drill into it; never read it back to them, and test whether the details hold up:`, ctx.focusStory.text);
+  } else if (ctx.stories?.length && ["behavioral", "bar_raiser", "values"].includes(iv.kind)) {
+    facts.push("Stories from the candidate's story bank (you may ask about any of them, or ask fresh questions; never read them back):");
+    for (const s of ctx.stories.slice(0, 10)) facts.push(`- ${s.title}: ${s.text}`);
+  }
+  if (ctx.projects.length && ["resume_screen", "project", "full", "company", "hiring_manager"].includes(iv.kind)) {
     facts.push("Candidate's projects:");
     for (const p of ctx.projects.slice(0, 6)) facts.push(`- ${p.title}${p.technologies.length ? ` (${p.technologies.join(", ")})` : ""}: ${(p.description ?? "").slice(0, 400)}`);
   }

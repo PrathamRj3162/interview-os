@@ -219,6 +219,25 @@ export const ANCHORS: Record<string, Anchors> = {
     "Appropriate, considered answers.",
     "Consistently thoughtful and composed.",
   ],
+  // Bar raiser / hiring manager / values
+  consistency: [
+    "The story fell apart or changed when probed.",
+    "Mostly consistent, but details were vague or shifted under follow-ups.",
+    "Consistent, and added credible detail when probed.",
+    "Held together under deep drilling, with precise new details at every level.",
+  ],
+  product_thinking: [
+    "Jumped to a solution with no user problem or scope.",
+    "Some user focus, but scope and success were unclear.",
+    "Clear user problem, sensible scope and a success metric.",
+    "Sharp problem framing, deliberate scope cuts, measurable success and rollout risks.",
+  ],
+  values_alignment: [
+    "No examples showing the values; only agreement or buzzwords.",
+    "Examples loosely related to the values.",
+    "Concrete examples that show the values in action.",
+    "Several concrete examples showing the values, including trade-offs between them.",
+  ],
   // Full / company loops
   problem_solving: [
     "No structured approach to technical problems.",
@@ -419,6 +438,9 @@ export const CORE: Record<KindId, string[]> = {
   full: ["problem_solving", "technical_depth"],
   company: ["problem_solving", "technical_depth"],
   machine_coding: ["completeness", "extensibility"],
+  bar_raiser: ["specificity", "ownership"],
+  hiring_manager: ["depth", "product_thinking"],
+  values: ["values_alignment", "specificity"],
 };
 
 export const isCore = (kind: KindId, id: string) => (CORE[kind] ?? []).includes(id);

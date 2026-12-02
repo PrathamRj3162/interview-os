@@ -69,6 +69,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/interview" className="text-sm text-muted hover:text-text">← Interviews</Link>
+          {iv.loop_id && <Link href={`/loops/${iv.loop_id}`} className="ml-3 text-sm font-medium text-accent hover:underline" data-testid="back-to-loop">Continue your loop →</Link>}
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{KINDS[iv.kind]?.name}{r.dsa ? ` · ${r.dsa.problem.title}` : ""} — report</h1>
           <p className="text-sm text-muted">
             {PERSONAS[iv.persona]?.name} · {iv.difficulty} · {iv.mode} · {new Date(iv.started_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}

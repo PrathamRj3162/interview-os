@@ -32,6 +32,7 @@ export default async function OaResultPage({ params }: { params: Promise<{ id: s
     <div className="space-y-6" data-testid="oa-result">
       <div>
         <Link href="/oa" className="text-sm text-muted hover:text-text">← Online assessments</Link>
+        {row.loop_id && <Link href={`/loops/${row.loop_id}`} className="ml-3 text-sm font-medium text-accent hover:underline" data-testid="back-to-loop">Continue your loop →</Link>}
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{a.preset.name} · result</h1>
         <p className="text-sm text-muted">Completed {new Date(row.completed_at!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}. Practice only: the pattern is approximate and these scores say nothing about any company&apos;s real cut-off.</p>
       </div>

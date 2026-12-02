@@ -1,15 +1,16 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { InterviewRow, CandidateContext } from "./engine";
+import { storyText } from "@/lib/behavioral/themes";
 import type { Turn } from "./analysis";
 
 export async function loadInterview(supabase: SupabaseClient, id: string) {
   const { data } = await supabase
     .from("mock_interviews")
-    .select("id, user_id, kind, difficulty, persona, mode, input_mode, company, language, duration_min, resume_id, status, started_at, ended_at, overall_score, report, problem_slug, phase, workspace, user_rating, rating_note, topic, project_id, design_case, mc_problem, mc_snapshot")
+    .select("id, user_id, kind, difficulty, persona, mode, input_mode, company, language, duration_min, resume_id, status, started_at, ended_at, overall_score, report, problem_slug, phase, workspace, user_rating, rating_note, topic, project_id, design_case, mc_problem, mc_snapshot, story_id, loop_id")
     .eq("id", id)
     .maybeSingle();
-  return data as (InterviewRow & { user_id: string; resume_id: string | null; status: string; input_mode: string; ended_at: string | null; overall_score: number | null; report: unknown; problem_slug: string | null; phase: string | null; workspace: unknown; user_rating: number | null; rating_note: string | null; topic: string | null; project_id: string | null; design_case: string | null; mc_problem: string | null; mc_snapshot: unknown }) | null;
+  return data as (InterviewRow & { user_id: string; resume_id: string | null; status: string; input_mode: string; ended_at: string | null; overall_score: number | null; report: unknown; problem_slug: string | null; phase: string | null; workspace: unknown; user_rating: number | null; rating_note: string | null; topic: string | null; project_id: string | null; design_case: string | null; mc_problem: string | null; mc_snapshot: unknown; loop_id?: string | null }) | null;
 }
 
 export async function loadTurns(supabase: SupabaseClient, id: string): Promise<(Turn & { id: number; created_at: string })[]> {
@@ -18,6 +19,19 @@ export async function loadTurns(supabase: SupabaseClient, id: string): Promise<(
 }
 
 /** Shared candidate context: profile + resume claims + projects (the cross-module link). */
+/** Behavioural rounds: the candidate's story bank (and the chosen story, in full, for a bar-raiser round). */
+export const STORY_KINDS = new Set(["behavioral", "bar_raiser", "values", "hiring_manager", "company", "full"]);
+export async function loadStories(supabase: SupabaseClient, userId: string, kind: string, storyId: string | null) {
+  if (!STORY_KINDS.has(kind)) return {};
+  const { data } = await supabase.from("stories").select("id, title, situation, task, action, result, metrics").eq("user_id", userId).order("created_at").limit(12);
+  const rows = (data ?? []) as { id: string; title: string; situation: string; task: string; action: string; result: string; metrics: string }[];
+  const focus = storyId ? rows.find((r) => r.id === storyId) : undefined;
+  return {
+    stories: rows.map((r) => ({ title: r.title, text: `${r.situation} ${r.result}`.slice(0, 240) })),
+    ...(focus ? { focusStory: { title: focus.title, text: storyText(focus).slice(0, 4000) } } : {}),
+  };
+}
+
 export async function loadCandidateContext(supabase: SupabaseClient, userId: string, resumeId: string | null, projectId: string | null = null): Promise<CandidateContext> {
   const [{ data: profile }, claimsRes, { data: projects }, analysisRes] = await Promise.all([
     supabase.from("profiles").select("full_name, target_role, experience_level").eq("id", userId).maybeSingle(),

@@ -35,6 +35,15 @@ export const OA_PRESETS: OaPreset[] = [
     sections: [{ id: "apt", name: "Aptitude", kind: "aptitude", pool: "mixed", count: 15, minutes: 25 }, coding("code", ["medium", "medium"], 60)] },
   { slug: "nqt-style", name: "TCS NQT-style mock", blurb: "Foundation sections (numerical, verbal, reasoning) with their own timers, then Advanced aptitude and 3 coding problems in 90 minutes. No negative marking.", lastReviewed: "2026-12", negativeMarking: false,
     sections: NQT_STYLE_PATTERN },
+  { slug: "coding-oa", name: "Coding OA", blurb: "A generic coding screen: 2 problems in 60 minutes.", lastReviewed: "2026-12", negativeMarking: false,
+    sections: [coding("code", ["easy", "medium"], 60)] },
+  { slug: "services-style", name: "Services-style assessment", blurb: "Aptitude, verbal and reasoning sections, then 2 coding problems — the shape many services companies report.", lastReviewed: "2026-12", negativeMarking: false,
+    sections: [
+      { id: "num", name: "Numerical ability", kind: "aptitude", pool: "numerical", count: 15, minutes: 20 },
+      { id: "verbal", name: "Verbal ability", kind: "aptitude", pool: "verbal", count: 15, minutes: 15 },
+      { id: "reason", name: "Logical reasoning", kind: "aptitude", pool: "reasoning", count: 15, minutes: 20 },
+      coding("code", ["easy", "easy"], 45),
+    ] },
 ];
 
 /** Tiny timers for the end-to-end test of auto-submit (local test server only). */

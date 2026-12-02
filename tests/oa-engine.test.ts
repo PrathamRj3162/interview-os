@@ -8,9 +8,9 @@ import { OA_PROBLEMS } from "@/lib/dsa/extra/oa";
 
 describe("OA presets", () => {
   it("are labelled as style practice, with a review month, sane timers and no negative marking", () => {
-    expect(OA_PRESETS.map((p) => p.slug).sort()).toEqual(["amazon-style", "flipkart-style", "goldman-style", "nqt-style", "swiggy-style", "uber-style"]);
+    expect(OA_PRESETS.map((p) => p.slug).sort()).toEqual(["amazon-style", "coding-oa", "flipkart-style", "goldman-style", "nqt-style", "services-style", "swiggy-style", "uber-style"]);
     for (const p of OA_PRESETS) {
-      expect(p.name).toMatch(/style/i);
+      expect(p.name).toMatch(/style|^Coding OA$/i);
       expect(p.lastReviewed).toMatch(/^\d{4}-\d{2}$/);
       expect(p.negativeMarking).toBe(false);
       for (const s of p.sections) { expect(s.minutes).toBeGreaterThan(0); expect(s.kind === "coding" ? s.problems.length : s.count).toBeGreaterThan(0); }

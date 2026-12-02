@@ -86,6 +86,9 @@ export const KINDS = {
   full: { name: "Complete SDE mock interview", defaultPersona: "professional", coding: true },
   company: { name: "Company-style mock", defaultPersona: "bar_raiser", coding: true },
   machine_coding: { name: "Machine coding", defaultPersona: "strict", coding: true },
+  bar_raiser: { name: "Bar raiser (behavioural deep dive)", defaultPersona: "bar_raiser", coding: false },
+  hiring_manager: { name: "Hiring manager round", defaultPersona: "professional", coding: false },
+  values: { name: "Company values round", defaultPersona: "behavioral", coding: false },
 } as const;
 export type KindId = keyof typeof KINDS;
 
@@ -190,6 +193,28 @@ export const RUBRICS: Record<KindId, { id: string; name: string; desc: string }[
     { id: "testability", name: "Testability", desc: "Logic separated from I/O so it can be unit tested" },
     { id: "communication", name: "Communication in the review", desc: "Explained choices and trade-offs clearly in the review" },
   ],
+  // Bar raiser: one story drilled until specifics run out.
+  bar_raiser: [
+    { id: "specificity", name: "Specificity", desc: "Names, numbers, dates and decisions — details that hold up when probed" },
+    { id: "ownership", name: "Ownership", desc: "What the candidate personally decided and did, including the hard parts" },
+    { id: "consistency", name: "Consistency under drilling", desc: "The story stays coherent and gains detail as the interviewer digs deeper" },
+    { id: "results", name: "Results & learning", desc: "Measured outcome, and what they would do differently" },
+    { id: "reflection", name: "Judgement & reflection", desc: "Honest about trade-offs, mistakes and alternatives" },
+  ],
+  hiring_manager: [
+    { id: "depth", name: "Project depth", desc: "Understands their own project's design, choices and failure modes" },
+    { id: "decisions", name: "Decisions & trade-offs", desc: "Explains why, not just what; alternatives considered" },
+    { id: "product_thinking", name: "Product thinking", desc: "Designs a feature from the user's problem: scope, success metric, trade-offs" },
+    { id: "motivation", name: "Motivation & fit", desc: "Clear reasons for the role and team, tied to their goals" },
+    { id: "communication", name: "Communication", desc: "Clear, structured, concise" },
+  ],
+  values: [
+    { id: "values_alignment", name: "Values alignment", desc: "Stories show the company's stated values in action, not just agreement with them" },
+    { id: "specificity", name: "Specificity", desc: "Real, concrete examples rather than hypotheticals" },
+    { id: "ownership", name: "Ownership", desc: "Describes own actions ('I'), not just the team's" },
+    { id: "structure", name: "STAR structure", desc: "Situation, Task, Action, Result clearly present" },
+    { id: "results", name: "Results & learning", desc: "Measurable outcomes and reflection" },
+  ],
 };
 
 export const KIND_FOCUS: Record<KindId, string> = {
@@ -204,4 +229,7 @@ export const KIND_FOCUS: Record<KindId, string> = {
   full: "A compressed full loop: brief intro, one resume/project probe, one DSA problem, a few CS fundamentals questions, and one behavioral question.",
   company: "A company-style loop for the stated target company: emphasise the values and bar that company is publicly known for, but never claim a question was actually asked there.",
   machine_coding: "Machine coding: a 90-minute build of a working, modular command-line app from a requirements doc, then a code review. During the build act as the product owner: answer clarifying questions about the requirements briefly and precisely, never design or write code for the candidate, and otherwise stay quiet. In the review, read their code and ask about design choices, extensibility, validation and (only if the problem needs it) concurrency.",
+  bar_raiser: "Bar-raiser deep dive. Take ONE story (the candidate's chosen story if given, otherwise ask for their most significant achievement) and keep digging into it: exact decisions, numbers, who disagreed, what they personally did, what went wrong, what they'd change. Do not move to a new story until the specifics run out; then probe judgement with one hard 'what if'. Ask follow-ups that would expose a rehearsed or borrowed story.",
+  hiring_manager: "Hiring-manager round in three parts: (1) a deep dive into one of the candidate's projects (design, choices, their own contribution, what broke), (2) 'design your own feature': ask them to propose and scope one feature for a product they know — user problem, scope cuts, success metric, rollout, risks, (3) motivation: why this role and team, and what they want to learn next.",
+  values: "Company values round. Ask behavioural questions that test the company's stated values (listed under company style). For each value, ask for a specific past situation and probe what they did, why, and the result. Never ask the candidate to recite or agree with values; look for evidence in behaviour."
 };

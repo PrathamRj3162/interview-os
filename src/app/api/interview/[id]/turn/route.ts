@@ -8,7 +8,7 @@ import { fundamentalsPromptFor } from "@/lib/learn/lessons/server";
 import { advanceMc, filesAsText, mcContextFor, type McWorkspace } from "@/lib/mc/server";
 import { describeFacts, staticFacts } from "@/lib/mc/analysis";
 import { MC_LANG_LABEL } from "@/lib/mc/types";
-import { loadInterview, loadTurns, loadCandidateContext, minutesLeft } from "@/lib/interview/server";
+import { loadInterview, loadTurns, loadCandidateContext, loadStories, minutesLeft } from "@/lib/interview/server";
 import { PERSONAS, CHARACTERS, type PersonaId } from "@/lib/interview/config";
 import { PHASES, PHASE_GOALS, PHASE_LABELS, nextPhase, codeLinesBeyondStarter, lineDiff, type Phase } from "@/lib/dsa/phases";
 import { DESIGN_PHASES, DESIGN_PHASE_GOALS, DESIGN_PHASE_LABELS, asDesignPhase, nextDesignPhase, pickCurveball, type DesignPhase } from "@/lib/interview/design-phases";
@@ -140,7 +140,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const isDuplicate = body.action === "answer" && turns.at(-1)?.role === "candidate" && turns.at(-1)?.content === body.content;
   const [quotaError, ctx, candIns] = await Promise.all([
     assertQuota(supabase, user.id).then(() => null, (e: unknown) => e as Error),
-    body.action === "hint" ? Promise.resolve(null) : loadCandidateContext(supabase, user.id, iv.resume_id, iv.project_id ?? null),
+    body.action === "hint" ? Promise.resolve(null) : Promise.all([loadCandidateContext(supabase, user.id, iv.resume_id, iv.project_id ?? null), loadStories(supabase, user.id, iv.kind, iv.story_id ?? null)]).then(([c, st]) => ({ ...c, ...st })),
     body.action === "answer" && !isDuplicate ? writeTurn("candidate", body.content, body.code ?? null, BOARD_KINDS.has(iv.kind) ? body.board?.trim() || null : null) : Promise.resolve(null),
     dsa && ws && typeof code === "string" ? saveWorkspace(supabase, id, ws) : Promise.resolve(),
     body.action === "answer" && body.pasted && body.pasted >= 80 ? logEvent(supabase, id, user.id, "paste", { chars: body.pasted, where: "answer", answerChars: body.content.length }) : Promise.resolve(),
