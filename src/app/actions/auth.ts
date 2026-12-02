@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { credentialsSchema, signupSchema, safeNext } from "@/lib/validation/profile";
@@ -58,8 +59,14 @@ export async function signUp(_: ActionState, fd: FormData): Promise<ActionState>
 }
 
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  try {
+    const supabase = await createClient();
+    // "local" clears this browser's cookies even if the Auth server is unreachable.
+    await supabase.auth.signOut({ scope: "local" });
+  } catch (e) {
+    console.warn("[signout] auth server call failed; cookies still cleared by the client:", (e as Error).message);
+  }
+  revalidatePath("/", "layout");
   redirect("/");
 }
 

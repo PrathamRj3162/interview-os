@@ -3,6 +3,7 @@ import { Logo } from "@/components/logo";
 import { buttonClasses } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
+import { SignOutButton } from "@/components/shell/sign-out-button";
 
 export async function SiteHeader() {
   const user = isSupabaseConfigured() ? (await getCurrentUser()).user : null;
@@ -12,7 +13,10 @@ export async function SiteHeader() {
         <Logo />
         <nav className="flex items-center gap-2">
           {user ? (
-            <Link href="/dashboard" className={buttonClasses("secondary", "sm")}>Open dashboard</Link>
+            <>
+              <Link href="/dashboard" className={buttonClasses("secondary", "sm")}>Open dashboard</Link>
+              <SignOutButton />
+            </>
           ) : (
             <>
               <Link href="/login" className={buttonClasses("ghost", "sm")}>Sign in</Link>

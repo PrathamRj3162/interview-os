@@ -57,3 +57,15 @@ describe("safeNext", () => {
     expect(safeNext(null)).toBe("/dashboard");
   });
 });
+
+import { nameSchema } from "@/lib/validation/profile";
+
+describe("display names", () => {
+  it("accepts names in any script, apostrophes, dots and hyphens; normalises whitespace", () => {
+    for (const n of ["राम कुमार", "O'Connor", "Jean-Pierre", "Dr. A. Rao", "José", "李华", "Anne O’Neil"]) expect(nameSchema.safeParse(n).success, n).toBe(true);
+    expect(nameSchema.parse("  Asha \n\t Rao  ")).toBe("Asha Rao");
+  });
+  it("rejects names with no letters, markup, or other symbols", () => {
+    for (const n of ["", "   ", "123456", "@#$%", "😀😀😀", "<script>", "Asha <b>", "-dash first", "x".repeat(121)]) expect(nameSchema.safeParse(n).success, JSON.stringify(n)).toBe(false);
+  });
+});

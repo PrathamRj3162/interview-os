@@ -45,8 +45,26 @@ export const LEVEL_LABELS = ["", "None yet", "Basics", "Comfortable", "Strong", 
 
 const keys = <T extends Record<string, string>>(o: T) => Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
 
+/**
+ * Display name. Accepts any language (Unicode letters, marks, spaces, ' . - ’), so "राम कुमार", "O'Connor" and
+ * "Jean-Pierre" pass. Normalises (NFC, no control chars/newlines, collapsed spaces) BEFORE validating, and rejects
+ * names with no letter at all ("123456", "@#$%", "😀😀😀"). Markup is never executed — React escapes it on render —
+ * but "<" and ">" are refused so a name can't look like markup in emails or exports.
+ */
+export const nameSchema = z
+  .string()
+  .transform((v) => v.normalize("NFC").replace(/[\p{Cc}]+/gu, " ").replace(/\s+/g, " ").trim())
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter your name")
+      .max(120, "Keep your name under 120 characters")
+      .regex(/\p{L}/u, "Your name needs at least one letter")
+      .regex(/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'’\-]*$/u, "Use letters, spaces, apostrophes, dots or hyphens only"),
+  );
+
 export const profileSchema = z.object({
-  full_name: z.string().trim().min(1, "Enter your name").max(120),
+  full_name: nameSchema,
   target_role: z.enum(keys(ROLES)),
   experience_level: z.enum(keys(EXPERIENCE)),
   company_track: z.enum(keys(COMPANY_TRACKS)),
@@ -89,7 +107,7 @@ export const credentialsSchema = z.object({
 });
 
 export const signupSchema = credentialsSchema.extend({
-  full_name: z.string().trim().min(1, "Enter your name").max(120),
+  full_name: nameSchema,
 });
 
 /** Only allow same-site relative redirects (prevents open-redirect after login). */

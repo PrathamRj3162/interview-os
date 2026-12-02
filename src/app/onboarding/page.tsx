@@ -4,6 +4,7 @@ import { Logo } from "@/components/logo";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/profile-data";
+import { SignOutButton } from "@/components/shell/sign-out-button";
 
 export const metadata: Metadata = { title: "Set up your profile" };
 
@@ -15,7 +16,7 @@ export default async function OnboardingPage() {
 
   return (
     <div className="px-4">
-      <header className="mx-auto flex max-w-4xl items-center py-5"><Logo href="/dashboard" /></header>
+      <header className="mx-auto flex max-w-4xl items-center justify-between py-5"><Logo href="/dashboard" /><SignOutButton /></header>
       <main className="mx-auto max-w-4xl pb-16">
         <h1 className="text-2xl font-semibold tracking-tight">Let&apos;s build your preparation profile</h1>
         <p className="mt-1 mb-8 text-muted">Takes about a minute. You can change any of this later in Settings.</p>
