@@ -96,7 +96,7 @@ test("DSA with a copilot: a planted flaw you keep shows up in the report", async
   const { data: iv } = await admin().from("mock_interviews").select("format").eq("id", id).single();
   const slug = (iv!.format as { slug: string }).slug;
 
-  await page.getByRole("tab", { name: "Copilot" }).click().catch(() => {});
+  // Desktop width: problem, code, copilot and interviewer panes are all visible (no tabs).
   const cp = page.getByTestId("copilot");
   for (let i = 0; i < 2; i++) {
     await cp.getByLabel("Ask the copilot").fill("write the code");
@@ -105,9 +105,7 @@ test("DSA with a copilot: a planted flaw you keep shows up in the report", async
   }
   const flawed = await cp.getByTestId("copilot-reply").nth(1).locator("pre").innerText();
   expect(flawed).not.toBe(MUTATION_BY_SLUG[slug].source);
-  await page.getByRole("tab", { name: "Code" }).click().catch(() => {});
   await setEditor(page, flawed);
-  await page.getByRole("tab", { name: "Interviewer" }).click().catch(() => {});
   await expect(page.getByLabel("Your answer")).toBeEnabled({ timeout: 30_000 });
   await page.getByLabel("Your answer").fill("I asked the copilot for an implementation and used it as it was, without running my own edge cases.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
