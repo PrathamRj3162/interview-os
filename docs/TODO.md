@@ -18,7 +18,7 @@
 
 ## In progress — hiring-standard upgrade (approved 2026-11-25)
 - [x] Phase A: system design v2 — content gate, whiteboard, design phases, rubric v2 + coverage + red flags, 24 cases, 25 primers, estimation trainer, design fundamentals drill (v0.11.0). New content is draft until approved on /review.
-- [x] Phase B: machine coding round + LLD lab (v0.12.0) · [x] C: CS fundamentals v2 (v0.13.0) · [x] D: OA + aptitude (v0.14.0) · [x] E: behavioural + loops (v0.15.0) · [x] F: DSA extras (v0.16.0) · [x] G: AI-assisted coding round (v0.17.0) · [x] AI round v2 foundation: pack contract + gate, Node and Java stacks, nonce grader for all stacks, stack picker, 28-flaw library with CI gates (v0.19.0)
+- [x] Phase B: machine coding round + LLD lab (v0.12.0) · [x] C: CS fundamentals v2 (v0.13.0) · [x] D: OA + aptitude (v0.14.0) · [x] E: behavioural + loops (v0.15.0) · [x] F: DSA extras (v0.16.0) · [x] G: AI-assisted coding round (v0.17.0) · [x] AI round v2 foundation: pack contract + gate, Node and Java stacks, nonce grader for all stacks, stack picker, 28-flaw library with CI gates (v0.19.0) · [x] Hard time limits for every timed round + 20 more company OA presets (v0.20.0)
 - [x] After A–G: report debrief upgrade (v0.18.0) — scorecard format (signal/concern/next-level bar, confidence, level estimate, advance yes/no, what wasn't measured), facts from code incl. complexity check, model answers only from verified content, validated drill links, anti-fluff linter + citation filter, two-pass auditor, 40-interview calibration set + `npm run eval:reports` (targets ≥70% exact, ≥95% within one, ≤10% over-scoring), per-round realism, honest trends + outcome logging. Plan and calibration-set outline go to the owner for approval first.
 
 ## Open
@@ -35,6 +35,7 @@
 - [ ] Adaptive next problem from solve history beyond "same topics, one step harder"
 
 ## Known limits
+- OA presets don't simulate per-question timers with no going back (reported for Intuit and D. E. Shaw) or negative marking (Arcesium); see docs/OA-PATTERNS.md.
 - Free AI tiers can be slow or rate-limited; turns fail honestly after 15 s rather than hanging.
 - Browser speech recognition sends audio to the browser vendor; choose on-device Whisper to avoid that.
 - Stress tests run on a shared free judge, so only problems where brute force is at least a factor of n slower have one.

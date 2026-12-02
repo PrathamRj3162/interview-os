@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 — 2026-12-03 · Time limits everywhere, 20 more OA presets
+- **Timed rounds now end on time, everywhere.**
+  - **Online assessments:** the hub showed an attempt as "in progress, timer keeps running" long after every section had run out, because sections were only auto-submitted when the attempt itself was reopened. The hub (and the loop page, for OA rounds in a loop) now auto-submits expired sections first, shows when a running test will auto-submit, and has **End now** to submit every remaining section at once.
+  - **Mock interviews had no hard limit:** the clock went negative and the round stayed open forever. Now, 2 minutes after the timer hits zero, the server refuses new turns, code runs, board saves, copilot and machine-coding calls (409, `timeUp`), and the room ends itself and builds the report. An interview left open is labelled "Time up · open for report" and gets `ended_at` = its closing time, not the time the report was finally requested.
+  - **AI-assisted round:** the hub shows the auto-submit time, and a round whose time ran out links straight to its grade.
+- **20 more OA presets**: Google, Microsoft, Atlassian, Adobe, Samsung R&D, Salesforce, Oracle, Walmart, Intuit, PayPal, Visa, Cisco, Nutanix, PhonePe, Meesho, ServiceNow, D. E. Shaw, Morgan Stanley, JPMorgan and Arcesium. Each uses the most common shape in public 2024–2026 candidate reports (LeetCode Discuss, GeeksforGeeks, Glassdoor, Codeforces, Naukri Code360), says in its blurb what varies, and lists its sources in `docs/OA-PATTERNS.md`. The OA page groups the 28 presets (product companies, banks and trading firms, services, generic). Loop-simulator presets for these companies now open with their own OA instead of the generic one.
+- Tests: `e2e/time-limits.spec.ts` (overdue interview refused, labelled, closed with the right end time; no-answer interview ends as "no answers"), two new OA E2E tests (abandoned attempt settled from the hub; End now), unit checks for the 20 presets.
+
 ## 0.19.1 — 2026-12-03 · Audit fixes
 - **Hint-only assistant can no longer hand out the fix.** It blocked fenced code over 3 lines, but every planted bug is a one-line change, and code in `~~~` fences, indented blocks, unclosed fences or several short blocks got through. It now counts code lines across all of these, and blocks any reply that contains one of the pack's correct lines. The generator ships those lines server-only as `fixes`; lines that already appear in the candidate's code are excluded, so the assistant can still quote your current code.
 - Hidden test names are scrubbed case-insensitively (with and without the `test_` prefix). `file:line` checks now cover bare file names and `./` paths.
