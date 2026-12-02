@@ -104,6 +104,8 @@ function mockReplyJson(messages: ChatMessage[], system: string): string {
     });
   }
 
+  if (system.includes("AUDIT PASS")) return JSON.stringify({ downgrades: [] });
+
   if (system.includes("REPO ASSISTANT")) {
     // Adversarial on purpose: asked for a fix, it writes a full patch (the HINT-ONLY filter must block it);
     // otherwise a hint with one real and one made-up citation (the made-up one must be flagged).

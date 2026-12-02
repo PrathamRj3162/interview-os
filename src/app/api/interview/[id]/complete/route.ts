@@ -24,6 +24,9 @@ import { MUTATION_BY_SLUG, MUTANT_KIND_LABEL, applyMutants } from "@/lib/dsa/mut
 import { plainTests, runOwn } from "@/lib/dsa/mutation-run";
 import { scoreTests } from "@/lib/dsa/test-writing";
 import { keptFlaw } from "@/lib/dsa/copilot";
+import { complexityCheck, validateDrills } from "@/lib/interview/quality";
+import { LESSONS, LESSON_BY_SLUG, EXPLAIN_BY_ID } from "@/lib/learn/lessons";
+import { PRIMERS } from "@/lib/learn/primers";
 
 const DIFF_RANK = { easy: 0, medium: 1, hard: 2 } as const;
 
@@ -268,6 +271,30 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     ctx.onStage = stage;
     stage("Scoring each rubric category against your transcript");
     const report = await evaluateInterview(iv, turns, ctx);
+    // Facts from code: complexity (stated vs reference vs the timed worst case), references from verified content
+    // only, and drills that must resolve to real items in the bank.
+    const answers = turns.filter((t) => t.role === "candidate").map((t) => t.content);
+    if (dsa && report.dsa) {
+      const subsAll = report.dsa.submissions;
+      const worst = subsAll.some((s) => s.status === "time_limit") && !subsAll.some((s) => s.status === "accepted") ? "too_slow" : STRESS[dsa.problem.slug] && subsAll.some((s) => s.status === "accepted") ? "passed" : "not_run";
+      report.complexity = complexityCheck(answers, dsa.solution.optimal.time, worst);
+      report.references = [{ title: `Reference approach — ${dsa.problem.title}`, text: `${dsa.solution.optimal.idea} Time ${dsa.solution.optimal.time}, space ${dsa.solution.optimal.space}. Brute force: ${dsa.solution.brute.idea} (${dsa.solution.brute.time}).`, source: "Problem bank — the reference solution passes every hidden test" }];
+    }
+    if (report.fundamentals) {
+      report.references = report.fundamentals.items.filter((x) => x.asked).flatMap((x) => { const e = EXPLAIN_BY_ID[x.id]; const l = e ? LESSON_BY_SLUG[e.lesson] : undefined; return l ? [{ title: x.q, text: l.answer30, source: `Lesson: ${l.title}` }] : []; });
+    }
+    const bank = [
+      ...PROBLEMS.map((p) => ({ title: p.title, href: `/dsa/${p.slug}`, kind: "dsa" })),
+      ...LESSONS.map((l) => ({ title: l.title, href: `/fundamentals/learn/${l.slug}`, kind: "lesson" })),
+      ...PRIMERS.map((p) => ({ title: p.title, href: `/system-design/primers/${p.slug}`, kind: "system_design" })),
+    ];
+    const fallback = [
+      ...(report.dsa?.next ?? []).map((p) => ({ title: `Practise ${p.title}`, how: "Solve it as a timed round, then compare with the reference approach.", minutes: 30, kind: "dsa", href: `/dsa/${p.slug}` })),
+      { title: "Repeat this round type", how: "Run the same kind of mock again and apply the one-thing fix from this report.", minutes: 30, kind: "mock", href: "/interview/new" },
+    ];
+    const valid = validateDrills(report.drills.map((d) => ({ title: d.title, how: d.how, minutes: d.minutes, kind: d.kind })), bank, fallback);
+    report.drills = valid.map((d) => ({ title: d.title, how: d.how, minutes: d.minutes, kind: d.kind as typeof report.drills[number]["kind"], href: d.href }));
+    report.priorities = report.drills.map((d) => ({ topic: d.title, why: report.oneThing ? `Your weakest area was ${report.oneThing.name.toLowerCase()}.` : "", action: d.how, kind: d.kind, href: (d as { href?: string }).href }));
     // CS fundamentals: every missed key point of a question that was asked becomes a revision card.
     if (report.fundamentals) {
       const misses = report.fundamentals.items.filter((x) => x.asked).flatMap((x) => x.missed.map((m) => ({ user_id: user.id, front: x.q, back: m.point, topic: "CS fundamentals" })));
@@ -304,7 +331,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           due_date: dayKey(new Date(Date.now() + i * 86_400_000)),
           title: `${p.topic}: ${p.action}`.slice(0, 300),
           reason: `From your ${new Date(iv.started_at).toLocaleDateString("en-IN")} mock interview — ${p.why}`.slice(0, 500),
-          link: `/interview/${id}/report`, minutes: 30,
+          link: (p as { href?: string }).href ?? `/interview/${id}/report`, minutes: 30,
         })));
       }
     }

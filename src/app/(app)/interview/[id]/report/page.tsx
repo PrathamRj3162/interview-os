@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { loadInterview } from "@/lib/interview/server";
 import { KINDS, PERSONAS } from "@/lib/interview/config";
 import type { DsaReport, DesignReport, McReport, FundamentalsReport, DebugReport, TwReport, PairReport, CopilotReport } from "@/lib/interview/engine";
+import { honestTrend, type Scorecard } from "@/lib/interview/quality";
+import { FeedbackAccurate } from "@/components/debrief/feedback-accurate";
 import { existingLinesChanged } from "@/lib/mc/scoring";
 import { toView, type ViewReport, type ViewCategory } from "@/lib/interview/report-view";
 import { fmtClock, type CodeNote, type NoteKind } from "@/lib/interview/metrics";
@@ -49,11 +51,13 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
   // Compare only with a previous report on the same scale (v1 used 1–5, v2 uses 1–4) and rubric (e.g. HLD v2).
   const { data: previous } = await supabase.from("mock_interviews")
-    .select("id, overall_score, started_at, version:report->>version, rubric:report->>rubric").eq("kind", iv.kind).eq("status", "completed")
-    .lt("started_at", iv.started_at).order("started_at", { ascending: false }).limit(1);
-  const prev = previous?.[0] as { id: string; overall_score: number | null; version: string | null; rubric: string | null } | undefined;
-  const sameScale = prev && String(prev.version ?? "1") === String(r.version) && (prev.rubric ?? null) === (r.rubric ?? null);
-  const delta = sameScale && prev?.overall_score != null && r.overall != null ? Math.round(r.overall - Number(prev.overall_score)) : null;
+    .select("id, overall_score, started_at, version:report->>version, rubric:report->>rubric").eq("kind", iv.kind).eq("difficulty", iv.difficulty).eq("status", "completed")
+    .lt("started_at", iv.started_at).order("started_at", { ascending: false }).limit(10);
+  // Honest trend: only against the average of 3+ earlier rounds of the same type, difficulty, scale and rubric.
+  const comparable = ((previous ?? []) as { id: string; overall_score: number | null; version: string | null; rubric: string | null }[])
+    .filter((x) => String(x.version ?? "1") === String(r.version) && (x.rubric ?? null) === (r.rubric ?? null));
+  const trend = honestTrend(r.overall, comparable.map((x) => (x.overall_score == null ? null : Number(x.overall_score))));
+  const { data: fb } = await supabase.from("report_feedback").select("accurate").eq("interview_id", id).maybeSingle();
   const xpEarned = r.overall != null && r.communication.answers >= 3 ? Math.round(r.overall * (DIFF_MULT[iv.difficulty] ?? 1)) : 0;
   const base = `/interview/new?kind=${iv.kind}&persona=${iv.persona}${iv.resume_id ? `&resume=${iv.resume_id}` : ""}`;
   const again = `${base}&difficulty=${iv.difficulty}${r.dsa ? `&problem=${r.dsa.problem.slug}` : ""}`;
@@ -80,7 +84,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       </header>
 
       <section className="grid gap-4 lg:grid-cols-3">
-        <VerdictCard r={r} delta={delta} prevId={prev?.id} kindName={KINDS[iv.kind]?.name ?? ""} />
+        <VerdictCard r={r} trend={trend} kindName={KINDS[iv.kind]?.name ?? ""} />
         <Card className="lg:col-span-2">
           <h2 className="font-medium">Summary</h2>
           <p className="mt-2 whitespace-pre-line text-sm leading-6">{r.summary}</p>
@@ -94,6 +98,17 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         </Card>
       </section>
 
+      {r.scorecard && <ScorecardSection s={r.scorecard} audit={r.audit ?? []} fluffCut={r.fluffCut ?? 0} />}
+      <FeedbackAccurate id={id} initial={(fb?.accurate as "yes" | "partly" | "no" | undefined) ?? null} />
+      {r.complexity && (
+        <Card className="text-sm" data-testid="complexity-check"><h2 className="font-medium">Complexity check</h2><p className="mt-1">{r.complexity.verdict}</p><p className="mt-1 text-xs text-muted">From your own words, the reference solution and the timed worst-case test — not the AI.</p></Card>
+      )}
+      {r.references && r.references.length > 0 && (
+        <section aria-labelledby="ref-h" className="space-y-2" data-testid="references">
+          <h2 id="ref-h" className="text-lg font-medium">Reference answers</h2>
+          <div className="grid gap-3 md:grid-cols-2">{r.references.map((x, i) => <Card key={i} className="space-y-1 text-sm"><p className="font-medium">{x.title}</p><p className="leading-6">{x.text}</p><p className="text-xs text-muted">{x.source}</p></Card>)}</div>
+        </section>
+      )}
       {(r.oneThing || r.drills.length > 0) && (
         <section className="grid gap-4 lg:grid-cols-2">
           {r.oneThing && (
@@ -109,7 +124,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               <ol className="mt-3 space-y-3 text-sm">
                 {r.drills.map((d, i) => (
                   <li key={i}>
-                    <span className="font-medium">{i + 1}. {d.title}</span> <span className="text-xs text-muted">· {d.minutes} min</span>
+                    {(d as { href?: string }).href ? <Link href={(d as { href?: string }).href!} className="font-medium text-accent hover:underline">{i + 1}. {d.title}</Link> : <span className="font-medium">{i + 1}. {d.title}</span>} <span className="text-xs text-muted">· {d.minutes} min</span>
                     <span className="block text-muted">{d.how}</span>
                   </li>
                 ))}
@@ -205,7 +220,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                     {q.incorrect.length > 0 && <div><p className="mb-1.5 text-xs font-medium text-danger">Technically incorrect</p><List items={q.incorrect} icon={XCircle} tone="text-danger" /></div>}
                     {q.missing.length > 0 && <div><p className="mb-1.5 text-xs font-medium text-muted">Missing</p><List items={q.missing} icon={AlertTriangle} tone="text-muted" /></div>}
                   </div>
-                  {q.strong_answer && <div><p className="text-xs font-medium text-muted">What a strong answer covers</p><p className="mt-1 whitespace-pre-line">{q.strong_answer}</p></div>}
+                  {q.strong_answer && !r.scorecard && <div><p className="text-xs font-medium text-muted">What a strong answer covers</p><p className="mt-1 whitespace-pre-line">{q.strong_answer}</p></div>}
                   {q.better_structure && <div><p className="text-xs font-medium text-muted">Better structure</p><p className="mt-1 whitespace-pre-line">{q.better_structure}</p></div>}
                   {q.study.length > 0 && <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-medium text-muted">Study:</span>{q.study.map((s) => <Badge key={s} tone="accent">{s}</Badge>)}</div>}
                   {q.follow_ups.length > 0 && <div><p className="text-xs font-medium text-muted">Likely follow-ups</p><ul className="mt-1 list-disc space-y-1 pl-5">{q.follow_ups.map((f, i) => <li key={i}>{f}</li>)}</ul></div>}
@@ -232,7 +247,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   );
 }
 
-function VerdictCard({ r, delta, prevId, kindName }: { r: ViewReport; delta: number | null; prevId?: string; kindName: string }) {
+function VerdictCard({ r, trend, kindName }: { r: ViewReport; trend: ReturnType<typeof honestTrend>; kindName: string }) {
   const v = r.verdict;
   const tone = v?.level ? LEVEL_TONE[v.level] : null;
   return (
@@ -251,11 +266,11 @@ function VerdictCard({ r, delta, prevId, kindName }: { r: ViewReport; delta: num
             : <p className="mt-1 text-5xl font-semibold tabular-nums">{r.overall}<span className="text-xl text-muted">/100</span></p>}
         </>
       )}
-      {delta !== null && (
-        <p className={`mt-2 text-sm ${delta >= 0 ? "text-success" : "text-danger"}`}>
-          {delta >= 0 ? "+" : ""}{delta} vs your <Link className="underline" href={`/interview/${prevId}/report`}>previous {kindName.toLowerCase()}</Link>
+      {trend.delta !== null ? (
+        <p className={`mt-2 text-sm ${trend.delta >= 0 ? "text-success" : "text-danger"}`} data-testid="trend">
+          {trend.delta >= 0 ? "+" : ""}{trend.delta} vs your average over the last {trend.n} {kindName.toLowerCase()} rounds at this difficulty
         </p>
-      )}
+      ) : r.overall != null && <p className="mt-2 text-[11px] text-muted" data-testid="trend">{trend.reason}</p>}
       {v && <p className="mt-3 text-[11px] leading-4 text-muted">A practice signal from fixed rules — not a hiring decision.</p>}
     </Card>
   );
@@ -642,6 +657,44 @@ function CopilotSection({ c }: { c: CopilotReport }) {
         )}
         <p className="text-xs text-muted">Using the copilot isn&apos;t penalised. Accepting its code without testing is.</p>
       </Card>
+    </section>
+  );
+}
+
+/** Scorecard: per competency a rating, the signal (verified quote), the concern and the next-level bar. */
+function ScorecardSection({ s, audit, fluffCut }: { s: Scorecard; audit: { id: string; name: string; from: number; to: number; reason: string }[]; fluffCut: number }) {
+  return (
+    <section aria-labelledby="sc-h" className="space-y-3" data-testid="scorecard">
+      <h2 id="sc-h" className="text-lg font-medium">Scorecard</h2>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Card className="text-sm"><p className="text-xs text-muted">Verdict</p><p className="font-semibold" data-testid="sc-verdict">{s.verdict}</p></Card>
+        <Card className="text-sm"><p className="text-xs text-muted">Confidence</p><p className="font-semibold capitalize" data-testid="sc-confidence">{s.confidence}</p><p className="text-[11px] text-muted">{s.confidenceWhy}</p></Card>
+        <Card className="text-sm"><p className="text-xs text-muted">Level estimate</p><p className="font-semibold">{s.levelEstimate}</p></Card>
+        <Card className="text-sm"><p className="text-xs text-muted">Advance to the next round?</p><p className="font-semibold" data-testid="sc-advance">{s.advance == null ? "Can't tell" : s.advance ? "Yes" : "No"}</p><p className="text-[11px] text-muted">{s.advanceWhy}</p></Card>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-surface-2 text-left text-xs text-muted"><tr><th className="px-3 py-2 font-normal">Competency</th><th className="px-3 py-2 font-normal">Rating</th><th className="px-3 py-2 font-normal">Signal</th><th className="px-3 py-2 font-normal">Concern</th><th className="px-3 py-2 font-normal">Next-level bar</th></tr></thead>
+          <tbody>
+            {s.rows.map((r) => (
+              <tr key={r.id} className="border-t border-border align-top" data-testid="sc-row">
+                <td className="px-3 py-2 font-medium">{r.name}{r.core && <span className="ml-1 text-[10px] text-accent">core</span>}{r.measured && <span className="block text-[10px] text-muted">measured in code</span>}</td>
+                <td className="px-3 py-2"><span className="font-mono tabular-nums">{r.rating ?? "—"}</span>{r.rating ? "/4" : ""}<span className="block text-[11px] text-muted">{r.ratingLabel}</span></td>
+                <td className="px-3 py-2 text-xs">{r.signal ? <span className="italic">&ldquo;{r.signal}&rdquo;</span> : <span className="text-muted">—</span>}</td>
+                <td className="px-3 py-2 text-xs">{r.concern ?? <span className="text-muted">—</span>}</td>
+                <td className="px-3 py-2 text-xs text-muted">{r.nextBar ?? "At the top of the scale."}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {s.notMeasured.length > 0 && <Card className="text-sm" data-testid="sc-not-measured"><h3 className="font-medium">What this round could not measure</h3><ul className="mt-1 list-disc pl-5 text-muted">{s.notMeasured.map((x) => <li key={x}>{x}</li>)}</ul></Card>}
+      {(audit.length > 0 || fluffCut > 0) && (
+        <p className="text-xs text-muted" data-testid="sc-audit">
+          {audit.length > 0 && <>An audit pass lowered {audit.map((a) => `${a.name} (${a.from}→${a.to}: ${a.reason})`).join("; ")}. </>}
+          {fluffCut > 0 && <>{fluffCut} generic sentence(s) were removed from the feedback.</>}
+        </p>
+      )}
     </section>
   );
 }

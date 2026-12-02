@@ -13,6 +13,8 @@ import { PROBLEM_BY_SLUG } from "@/lib/dsa/bank";
 import { Emblem, TIER_COLOR } from "@/components/progress/emblem";
 import { XpChart } from "@/components/progress/xp-chart";
 import { Celebrate } from "@/components/progress/celebrate";
+import { OutcomesCard } from "@/components/debrief/outcomes-card";
+import { dayKey } from "@/lib/progress/xp";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Progress" };
@@ -28,7 +30,7 @@ function Delta({ now, before }: { now: number; before: number }) {
 
 export default async function ProgressPage() {
   const { supabase } = await requireUser();
-  const [{ progress: p, achievements, bests, interviews, submissions, tasks }, { vibe }] = await Promise.all([loadProgress(supabase), getPrefs()]);
+  const [{ progress: p, achievements, bests, interviews, submissions, tasks }, { vibe }, { data: outcomes }] = await Promise.all([loadProgress(supabase), getPrefs(), supabase.from("interview_outcomes").select("id, company, stage, outcome, happened_on, note").order("happened_on", { ascending: false }).limit(50)]);
   const genz = vibe === "genz";
   const now = new Date();
   const recap = weeklyRecap({ interviews, submissions, tasks, progress: p }, now);
@@ -47,6 +49,8 @@ export default async function ProgressPage() {
         </div>
         <Link href="/progress/notebook" className={buttonClasses("secondary", "sm")}><NotebookPen className="size-4" aria-hidden />Mistake notebook</Link>
       </div>
+
+      <OutcomesCard rows={(outcomes ?? []) as { id: string; company: string; stage: string; outcome: string; happened_on: string; note: string }[]} today={dayKey(new Date())} />
 
       <Celebrate level={p.level} rankIndex={p.rank.index} rankLabel={p.rank.label} earned={earned.map((a) => a.name)} genz={genz} />
 

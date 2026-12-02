@@ -8,6 +8,7 @@ import { pairTurns, communicationStats, type Turn } from "./analysis";
 import { anchorsFor, designLevel, isCore, weightOf, DESIGN_LEVEL_LABEL, type Anchors, type DesignLevel } from "./rubric";
 import type { ExtensionDiff, StaticFacts } from "@/lib/mc/analysis";
 import { verifyKeyPointClaims } from "@/lib/learn/keypoints";
+import { applyAudit, buildScorecard, lintList, lintText, NOT_MEASURED_BY_KIND, type AuditClaim, type ComplexityCheck, type Scorecard } from "./quality";
 import { designRedFlags, scoreCoverage, verifyDesignEvidence, type ChecklistItem, type Coverage, type RedFlag } from "./design-report";
 import { companyPrompt } from "./companies";
 import { computeVerdict, pickOneThing, type CodingFacts, type Verdict } from "./verdict";
@@ -371,6 +372,14 @@ export type InterviewReport = {
   dsa?: DsaReport;
   /** CS fundamentals: key points covered per bank question (verified quotes). */
   fundamentals?: FundamentalsReport;
+  /** Debrief: per-competency scorecard, auditor downgrades and how many fluff sentences were cut. */
+  scorecard?: Scorecard;
+  audit?: { id: string; name: string; from: number; to: number; reason: string }[];
+  fluffCut?: number;
+  /** Facts from code: stated vs reference complexity and the timed worst-case result. */
+  complexity?: ComplexityCheck;
+  /** Model answers only from verified content (bank reference approaches, lesson answers). */
+  references?: { title: string; text: string; source: string }[];
   /** DSA formats. */
   debug?: DebugReport;
   tw?: TwReport;
@@ -535,6 +544,35 @@ function judgeCorrectness(c: CodingFacts): { score: number; evidence: string } |
 
 type TimedTurnRow = Turn & { created_at?: string };
 
+/**
+ * Per-round examples of the feedback voice we want (original, illustrative — not from any real interview): specific,
+ * tied to a quote, and the fix is one concrete action.
+ */
+const FEW_SHOT: Record<string, string> = {
+  coding: 'Example (DSA): comment "You found the hash-map idea quickly (\"store each value\'s index as I go\") but coded before stating how duplicates are handled." fix "Before coding, say aloud how equal values and the empty array behave, then dry-run [3,3] target 6."',
+  design: 'Example (system design): comment "You named a cache but not what invalidates it (\"we\'ll put Redis in front\")." fix "For every cache you draw, state the key, the TTL and what write invalidates it."',
+  behavioural: 'Example (behavioural): comment "The story is real but the result has no number (\"it got a lot faster\")." fix "End each story with one measured result and what you would do differently."',
+  fundamentals: 'Example (fundamentals): comment "Correct definition of a deadlock, but no prevention strategy." fix "After defining a concept, give one real example and one way to prevent or detect it."',
+};
+const shotFor = (kind: string) => FEW_SHOT[["hld", "lld"].includes(kind) ? "design" : ["behavioral", "bar_raiser", "values", "hr", "hiring_manager", "ai_literacy", "project", "resume_screen"].includes(kind) ? "behavioural" : kind === "fundamentals" ? "fundamentals" : "coding"];
+
+const auditSchema = z.object({ downgrades: z.array(z.object({ id: z.string().max(40), to: z.coerce.number().int().min(1).max(4), reason: z.string().max(300) })).catch([]).default([]) });
+
+/** Second pass: an auditor that may only LOWER a category by one level when its quotes don't support the score. */
+async function auditCategories(kind: string, cats: ReportCategory[]): Promise<AuditClaim[]> {
+  if (process.env.AI_EVAL_NO_AUDIT === "1") return [];
+  const ai = cats.filter((c) => c.source === "ai" && c.score != null);
+  if (!ai.length) return [];
+  const lines = ai.map((c) => `- ${c.id} (${c.name}) scored ${c.score}/4 — anchor: "${c.anchor}". Evidence: ${c.evidence.map((e) => `"${e.text}"`).join(" | ")}`);
+  try {
+    const r = await generateObject(auditSchema, [
+      { role: "system", content: ["You audit interview scores (AUDIT PASS). For each category below, check whether the quoted evidence really supports the score's anchor.", "You may ONLY propose lowering a score by exactly one level, and only when the evidence clearly falls short of the anchor. Never raise a score. If a score is supported, leave it out.", 'Return JSON {"downgrades": [{"id": category id, "to": new score, "reason": one sentence naming what the evidence lacks}]}.'].join("\n") },
+      { role: "user", content: untrusted("scored_categories", `${kind} round\n${lines.join("\n")}`) },
+    ], { temperature: 0.1, maxTokens: 800 });
+    return r.data.downgrades;
+  } catch { return []; }
+}
+
 export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[], ctx: EvaluationContext): Promise<InterviewReport> {
   const pairs = pairTurns(turns);
   const rubric = RUBRICS[iv.kind].filter((r) => !ctx.mc?.exclude.includes(r.id));
@@ -594,6 +632,7 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
         role: "system",
         content: [
           ...intro, scoringRule, ...rubricLines, evidenceRule,
+          "Write comments and fixes like the example: specific, tied to what the candidate said, never generic praise or 'work on X'. " + shotFor(iv.kind),
           "For each question index, list what was correct / incomplete / technically incorrect / missing, describe what a strong answer would contain, suggest a better answer structure, topics to study, and realistic follow-ups.",
           "drills: exactly 3 practice drills targeting the weakest areas, each {title, how (specific steps), minutes, kind}; kind is one of dsa, lesson, quiz, system_design, project, mock, revision, resume.",
           codeRule, commsRule, noVerdict, ...designRules, ...fundRules,
@@ -645,7 +684,25 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     };
   });
 
+  // Lint: generic praise and vague advice are cut from comments and fixes (a fix that becomes empty falls back to
+  // the next anchor, which is always concrete).
+  let fluffCut = 0;
+  for (const c of categories) {
+    const cm = lintText(c.comment), fx = lintText(c.fix);
+    fluffCut += cm.cut + fx.cut;
+    c.comment = cm.text;
+    c.fix = fx.text || (c.score != null && c.score < 4 ? `Next level: ${c.anchors[c.score]}` : "");
+  }
+  // Two-pass evaluation: the auditor can only lower AI-scored categories, one level at most, with a reason.
+  const audit = applyAudit(categories, await auditCategories(iv.kind, categories));
+  for (const a of audit.applied) {
+    const c = categories.find((x) => x.id === a.id)!;
+    c.score = a.to; c.anchor = c.anchors[a.to - 1];
+  }
   const verdict = computeVerdict({ categories, answers: pairs.length, hintsUsed: ctx.hintsUsed, coding: ctx.coding });
+  const scorecard = buildScorecard(categories, verdict, { answers: pairs.length, difficulty: iv.difficulty, notMeasured: NOT_MEASURED_BY_KIND[iv.kind] });
+  const strengths = lintList(data.strengths), weaknesses = lintList(data.weaknesses);
+  fluffCut += strengths.cut + weaknesses.cut;
   const weakest = pickOneThing(categories);
   const oneThing = weakest && weakest.score != null
     ? { id: weakest.id, name: weakest.name, score: weakest.score, fix: weakest.fix || weakest.comment || `Work on: ${weakest.desc}` }
@@ -702,10 +759,11 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     oneThing,
     drills: data.drills,
     metrics: ctx.metrics,
-    methodology: "Each rubric category is scored 1–4 against written anchors by the AI evaluator and must cite exact quotes from your answers (shown with the time you said them); quotes that aren't in your transcript are discarded, and a category without verifiable evidence stays unscored. In coding rounds, Correctness comes from the code judge, not the AI. The verdict is then computed by fixed rules — a weighted mean (core categories count double) mapped to a level, with caps for a score of 1, failing or slow code, and hints — shown step by step. Timings, talk share and filler words are measured directly. This is practice feedback, not a hiring decision.",
+    methodology: "A second audit pass may lower (never raise) a category whose quotes don't support its score, and generic praise or vague advice is removed. Each rubric category is scored 1–4 against written anchors by the AI evaluator and must cite exact quotes from your answers (shown with the time you said them); quotes that aren't in your transcript are discarded, and a category without verifiable evidence stays unscored. In coding rounds, Correctness comes from the code judge, not the AI. The verdict is then computed by fixed rules — a weighted mean (core categories count double) mapped to a level, with caps for a score of 1, failing or slow code, and hints — shown step by step. Timings, talk share and filler words are measured directly. This is practice feedback, not a hiring decision.",
     categories,
     questions,
-    strengths: data.strengths, weaknesses: data.weaknesses, mistakes: data.mistakes, missed_concepts: data.missed_concepts,
+    strengths: strengths.list, weaknesses: weaknesses.list, mistakes: data.mistakes, missed_concepts: data.missed_concepts,
+    scorecard, audit: audit.applied, fluffCut,
     priorities: data.drills.map((d) => ({ topic: d.title, why: oneThing ? `Your weakest area was ${oneThing.name.toLowerCase()}.` : "", action: d.how, kind: d.kind })),
     communication: { ...comm, comment: data.communication_comment },
     ...(code && notes ? { code: { language: code.language, source: code.source, notes: notes.notes, dropped: notes.dropped } } : {}),
