@@ -65,3 +65,9 @@ Static content (problems, lessons, quizzes) is referenced by `slug` and lives in
 ## 0015 — Online assessments
 - `oa_attempts (preset, status, current_section, sections, answers, results, secret, tab_switches, judge_runs, last_judge_at)`. Only the server writes to it (service role, after an ownership check), so section timers and grading can't be bypassed. Users can read their own rows except `secret` (aptitude seeds and option orders); column grants enforce that.
 - `study_tasks.source` adds `assessment` (weak topics from a finished assessment, platform-made like report tasks).
+
+## 0016 — Story bank and loops
+- `stories (title, situation, task, action, result, metrics, mapping, mapped_at)`: owned by the user (RLS). `mapping` (themes with verified quotes) is written by the server only — users have no update grant on it.
+- `loops (company, elimination, status, current_round, rounds, debrief)`: server-written; users read their own.
+- `mock_interviews.kind` adds `bar_raiser`, `hiring_manager`, `values`; `story_id` (insertable by the user, own stories only) and `loop_id` (server-set). `oa_attempts.loop_id` (server-set).
+

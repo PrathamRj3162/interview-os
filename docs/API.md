@@ -23,6 +23,8 @@ Mutations are Next.js Server Actions (POST, same-origin, CSRF-protected by Next'
 | gradeExplain / checkPredict | app/actions/explain.ts | id, answer | Explain-it key points (verified quotes; misses → cards) · predict-the-output checked on the server |
 | startOa / saveOaAnswers / submitOaSection / noteTabSwitch | app/actions/oa.ts | preset · attempt id, section, answers | Server-timed sections; late answers are refused and the section auto-submits with what was saved |
 | checkAptitude / checkWorkStyle | app/actions/oa.ts | topic+seed / id+order, choice | Practice answers checked on the server |
+| saveStory / deleteStory / mapStory / gradeRetell / startStoryRound | app/actions/stories.ts | story fields · id · retell, seconds | Mapping and retell credit only verified quotes; mapping is written by the server |
+| startLoopAction / openRoundAction | app/actions/loops.ts | company, elimination · loop id | Rounds are created when opened; the loop advances from each round's own result |
 | deleteAccount | app/actions/profile.ts | confirm="DELETE" | Service role; deletes user (cascade) then storage |
 
 Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?db=1` adds `roundTripsMs` from three `ping()` calls. `POST /api/csp-report` collects CSP violation reports (logged, no body stored). `GET /auth/callback` → email confirm / recovery.

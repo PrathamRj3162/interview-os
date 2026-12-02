@@ -11,6 +11,8 @@ E2E: `npm run test:e2e` runs Playwright against a local production build with th
 
 ## DSA round
 
+- `tests/loops.test.ts` — 40 company/loop presets (rounds valid, verified month, https sources; Amazon = OA → 2 interviews → bar raiser), new round rubrics and anchors, round outcomes, elimination, the debrief decision (bar-raiser veto, No Hire, borderline, Strong Hire), debrief evidence, story themes and coverage, retell facts.
+- `e2e/loops.spec.ts` — story bank (verified mapping with a discarded invented claim, coverage, retell, bar-raiser round on a story) and an Amazon-style loop end to end to the debrief.
 - `tests/aptitude.test.ts` — every aptitude template over 1,000 seeds: 4 distinct options, a valid answer, a worked solution, no NaN; deterministic and varied.
 - `tests/oa-engine.test.ts` — presets (style labels, review month, NQT-style pattern), plans per preset, no answers in the client copy, MCQ and coding grading, deadlines, weak areas, the 60-scenario work-style bank.
 - `e2e/oa.spec.ts` — a full sectional mock on 15-second fixture sections: auto-submit, a manual submit, section-wise results, planner tasks, and `secret` unreadable with the candidate's own session.

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.0 — 2026-12-02 · Behavioural rounds and loops (Phase E)
+- **Story bank** (`/stories`): write 8–10 STAR stories in a guided form, with metrics.
+  - Each story is mapped to Amazon's 16 Leadership Principles, the themes Google describes as "Googleyness", and your target companies' public values. A theme counts only when the AI quotes the story and the quote is really there.
+  - A coverage view shows the gaps.
+  - **2-minute retell drill:** the STAR parts you recalled are checked against quotes. Time, numbers recalled and "I" vs "we" are computed in code.
+- **New rounds:**
+  - **Bar raiser:** digs into one story until the specifics run out. Scored on specificity, ownership and consistency under drilling.
+  - **Hiring manager:** a project deep dive, "design your own feature", and motivation.
+  - **Values round:** one per company. Your stories feed the interviewer's context.
+- **Loop simulator** (`/loops`):
+  - Each loop chains a company's rounds, with elimination after each round; you can also choose to practise every round.
+  - **Debrief:** one decision computed in code from every round's verdict and verified evidence. The bar raiser can veto, and the debrief lists what the loop couldn't measure.
+- **40 company presets** (up from 25). Each lists its rounds, official links we checked load (or says when none could be verified) and a last-verified month.
+- Generic coding OA and services-style assessment presets.
+- Migration 0016 (`stories`, `loops`, new round kinds).
+
 ## 0.14.0 — 2026-12-02 · Online assessments and aptitude (Phase D)
 - **Exam mode** (`/oa`): each section has its own hard timer and auto-submits when time runs out. Timers live on the server, so closing the tab doesn't pause them. There's no AI anywhere in an assessment, pasting into the editor is turned off, and an optional full-screen button is available. A tab-switch counter is shown only to you. Coding is scored by the share of hidden tests your best submission passes, with no negative marking.
 - **Presets**, labelled as approximate style practice with a last-reviewed month: Amazon-style (2 problems in 70 min + work style), Uber-style (4 in ~75), Flipkart-style (3 in 90), Swiggy-style (coding + CS MCQ), Goldman-style (aptitude + coding).
