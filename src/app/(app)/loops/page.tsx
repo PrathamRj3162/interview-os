@@ -23,12 +23,12 @@ export default async function LoopsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Loop simulator</h1>
+        <h1 className="page-title">Loop simulator</h1>
         <p className="text-sm text-muted">Run a company&apos;s whole loop: each round must clear its bar to continue (you can turn elimination off to practise every round), and the debrief combines every round&apos;s evidence into one decision. {COMPANY_DISCLAIMER}</p>
       </div>
       {(loops ?? []).length > 0 && (
         <section aria-labelledby="mine-h" className="space-y-2">
-          <h2 id="mine-h" className="text-lg font-medium">Your loops</h2>
+          <h2 id="mine-h" className="section-title">Your loops</h2>
           <Card className="p-0">
             <ul className="divide-y divide-border text-sm">
               {(loops ?? []).map((l) => (
@@ -57,7 +57,7 @@ export default async function LoopsPage() {
             <form action={startLoopAction} className="mt-auto flex flex-wrap items-center gap-3">
               <input type="hidden" name="company" value={p.company} />
               <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" name="elimination" value="off" />Practise every round (no elimination)</label>
-              <Button type="submit" size="sm" className="ml-auto">Start loop</Button>
+              <Button type="submit" size="sm" variant="secondary" className="ml-auto">Start loop</Button>
             </form>
           </Card>
         ))}

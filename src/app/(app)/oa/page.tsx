@@ -38,7 +38,7 @@ export default async function OaHubPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Online assessments</h1>
+        <h1 className="page-title">Online assessments</h1>
         <p className="text-sm text-muted">Exam mode: a hard timer per section with auto-submit, no AI help, no pasting into the editor, hidden-test partial scoring and no negative marking. Presets are approximate &ldquo;style practice&rdquo; based on public candidate reports — patterns change, and nothing here is a real test or a real cut-off.</p>
       </div>
       {open && (
@@ -55,7 +55,7 @@ export default async function OaHubPage() {
         if (!list.length) return null;
         return (
           <section key={g} aria-labelledby={`oa-${g}`} className="space-y-3">
-            <h2 id={`oa-${g}`} className="text-lg font-medium">{title} <span className="text-sm font-normal text-muted">({list.length})</span></h2>
+            <h2 id={`oa-${g}`} className="section-title">{title} <span className="text-sm font-normal text-muted">({list.length})</span></h2>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {list.map((p) => (
               <Card key={p.slug} className="flex flex-col gap-3" data-testid={`preset-${p.slug}`}>
@@ -67,7 +67,7 @@ export default async function OaHubPage() {
                 <p className="text-xs text-muted">{totalMinutes(p)} min in total · pattern last reviewed {p.lastReviewed}</p>
                 <form action={startOa} className="mt-auto">
                   <input type="hidden" name="preset" value={p.slug} />
-                  <Button type="submit" size="sm" disabled={Boolean(open)}>Start</Button>
+                  <Button type="submit" size="sm" variant="secondary" disabled={Boolean(open)}>Start</Button>
                 </form>
               </Card>
               ))}
@@ -89,7 +89,7 @@ export default async function OaHubPage() {
       </div>
       {(attempts ?? []).some((x) => x.status === "completed") && (
         <section aria-labelledby="hist-h" className="space-y-2">
-          <h2 id="hist-h" className="text-lg font-medium">Your attempts</h2>
+          <h2 id="hist-h" className="section-title">Your attempts</h2>
           <Card className="p-0">
             <ul className="divide-y divide-border text-sm">
               {(attempts ?? []).filter((x) => x.status === "completed").map((x) => (

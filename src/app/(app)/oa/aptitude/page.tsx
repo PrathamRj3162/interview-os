@@ -25,7 +25,7 @@ export default async function AptitudePage({ searchParams }: { searchParams: Pro
       <div className="space-y-5">
         <div>
           <Link href="/oa/aptitude" className="text-sm text-muted hover:text-text">← All aptitude topics</Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{gen.label}</h1>
+          <h1 className="mt-1 page-title">{gen.label}</h1>
           <p className="text-sm text-muted">10 questions with fresh numbers each time. Pick an answer to see the worked solution.</p>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">{qs.map((q, i) => <AptitudeCard key={q.seed} n={i + 1} topic={gen.topic} seed={q.seed} q={q.q} options={q.options} />)}</div>
@@ -37,7 +37,7 @@ export default async function AptitudePage({ searchParams }: { searchParams: Pro
     <div className="space-y-5">
       <div>
         <Link href="/oa" className="text-sm text-muted hover:text-text">← Online assessments</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Aptitude practice</h1>
+        <h1 className="mt-1 page-title">Aptitude practice</h1>
         <p className="text-sm text-muted">{GENERATORS.length} topics. Every question is generated from a template with new numbers, so you can practise as long as you like.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">

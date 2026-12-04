@@ -34,7 +34,7 @@ export default async function AiRoundHub({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Bot className="size-6 text-accent" aria-hidden />AI-assisted coding round</h1>
+        <h1 className="flex items-center gap-2 page-title"><Bot className="size-6 text-accent" aria-hidden />AI-assisted coding round</h1>
         <p className="text-sm text-muted">A small web app (Python Flask, Node.js or Java) that mostly works, a ticket and failing tests. Fix it within the time limit — with an assistant that explains code and tests but won&apos;t write the fix (HINT-ONLY), or with no AI at all. Practice only: real interviews usually forbid AI unless the invite allows it, and companies haven&apos;t published their exact format.</p>
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
@@ -59,7 +59,7 @@ export default async function AiRoundHub({ searchParams }: { searchParams: Promi
                   <label className="flex items-center gap-1.5"><input type="radio" name="mode" value="hint" defaultChecked />AI-ON (hint only)</label>
                   <label className="flex items-center gap-1.5"><input type="radio" name="mode" value="off" />AI-OFF</label>
                 </fieldset>
-                <Button type="submit" size="sm" className="ml-auto" disabled={Boolean(open)}>Start</Button>
+                <Button type="submit" size="sm" variant="secondary" className="ml-auto" disabled={Boolean(open)}>Start</Button>
               </form>
             </Card>
           );
@@ -67,7 +67,7 @@ export default async function AiRoundHub({ searchParams }: { searchParams: Promi
       </div>
       {(attempts ?? []).some((a) => a.status === "completed") && (
         <section aria-labelledby="h-attempts" className="space-y-2">
-          <h2 id="h-attempts" className="text-lg font-medium">Your rounds</h2>
+          <h2 id="h-attempts" className="section-title">Your rounds</h2>
           <Card className="p-0"><ul className="divide-y divide-border text-sm">
             {(attempts ?? []).filter((a) => a.status === "completed").map((a) => (
               <li key={a.id} className="flex items-center gap-3 px-4 py-2">

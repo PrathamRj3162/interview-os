@@ -23,7 +23,7 @@ export default async function StoryPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-5">
       <div>
         <Link href="/stories" className="text-sm text-muted hover:text-text">← Story bank</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{s.title}</h1>
+        <h1 className="mt-1 page-title">{s.title}</h1>
       </div>
       <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
         <Card><StoryForm story={{ id: s.id, title: s.title, situation: s.situation, task: s.task, action: s.action, result: s.result, metrics: s.metrics }} /></Card>

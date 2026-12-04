@@ -18,19 +18,19 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="page-title">Settings</h1>
         <p className="mt-1 text-muted">Signed in as {user.email}</p>
       </div>
       <section aria-labelledby="appearance-h">
-        <h2 id="appearance-h" className="mb-4 text-lg font-medium">Appearance</h2>
+        <h2 id="appearance-h" className="mb-4 section-title">Appearance</h2>
         <Card><AppearanceForm theme={prefs.theme} vibe={prefs.vibe} /></Card>
       </section>
       <section aria-labelledby="profile-h">
-        <h2 id="profile-h" className="mb-4 text-lg font-medium">Preparation profile</h2>
+        <h2 id="profile-h" className="mb-4 section-title">Preparation profile</h2>
         <ProfileForm mode="settings" defaults={profile} />
       </section>
       <section aria-labelledby="privacy-h" className="space-y-4">
-        <h2 id="privacy-h" className="text-lg font-medium">Privacy</h2>
+        <h2 id="privacy-h" className="section-title">Privacy</h2>
         <Card><AiConsentForm initial={profile.ai_resume_consent} /></Card>
         <Card>
           <h3 className="mb-3 font-medium">Public profile</h3>

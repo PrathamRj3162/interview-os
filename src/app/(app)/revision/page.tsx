@@ -16,11 +16,11 @@ export default async function RevisionPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Revision</h1>
+        <h1 className="page-title">Revision</h1>
         <p className="text-sm text-muted">Spaced repetition (SM-2): cards you know come back less often, cards you miss come back soon. Quiz misses are added automatically; you can import concepts your interview reports flagged, or write your own.</p>
       </div>
       <section aria-labelledby="due-h">
-        <h2 id="due-h" className="mb-3 text-lg font-medium">Due now <span className="text-sm font-normal text-muted">{due?.length ?? 0}</span></h2>
+        <h2 id="due-h" className="mb-3 section-title">Due now <span className="text-sm font-normal text-muted">{due?.length ?? 0}</span></h2>
         <ReviewSession cards={due ?? []} />
       </section>
       <section className="grid gap-4 lg:grid-cols-2">
@@ -28,7 +28,7 @@ export default async function RevisionPage() {
         <Card className="space-y-3"><h2 className="font-medium">From your interviews</h2><p className="text-sm text-muted">Each concept a report marked as missed becomes an &ldquo;Explain: …&rdquo; card, with what a strong answer covered when available.</p><ImportFromReports /></Card>
       </section>
       <section aria-labelledby="deck-h">
-        <h2 id="deck-h" className="mb-3 text-lg font-medium">Your deck <span className="text-sm font-normal text-muted">{all?.length ?? 0}</span></h2>
+        <h2 id="deck-h" className="mb-3 section-title">Your deck <span className="text-sm font-normal text-muted">{all?.length ?? 0}</span></h2>
         {all?.length ? (
           <Card className="p-0">
             <ul className="divide-y divide-border">

@@ -32,5 +32,5 @@ export function contrastRatio(a: string, b: string) {
 }
 
 export const SPACING = [4, 8, 12, 16, 24, 32, 48, 64];
-export const RADII = { sm: 6, md: 10, lg: 14, xl: 20 };
+export const RADII = { sm: 3, md: 4, lg: 6, xl: 8 };
 export const MOTION = { fast: "120ms", base: "200ms", slow: "320ms", easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };

@@ -18,7 +18,7 @@ export default async function PrimersPage() {
     <div className="space-y-5">
       <div>
         <Link href="/system-design" className="text-sm text-muted hover:text-text">← System design lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Building blocks</h1>
+        <h1 className="mt-1 page-title">Building blocks</h1>
         <p className="text-sm text-muted">One page per building block: when to use it, the trade-offs, a 30-second interview answer and three check questions.</p>
       </div>
       {list.length === 0 && <Card><p className="text-sm text-muted">The building-block primers are being reviewed and will appear here soon.</p></Card>}

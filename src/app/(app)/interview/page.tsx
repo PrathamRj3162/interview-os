@@ -37,7 +37,7 @@ export default async function InterviewsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Mock interviews</h1>
+          <h1 className="page-title">Mock interviews</h1>
           <p className="mt-1 text-muted">Voice or text interviews that adapt to your answers, followed by an evidence-based report.</p>
         </div>
         <Link href="/interview/new" className={buttonClasses("primary")}><Plus className="size-4" aria-hidden /> New interview</Link>
@@ -49,9 +49,9 @@ export default async function InterviewsPage() {
           <p className="mt-1 text-xs text-muted">Last {scored.length} completed interviews (different rounds use different rubrics).</p>
           <div className="mt-4 flex h-32 items-end gap-2" role="img" aria-label={`Scores: ${scored.map((s) => s.overall_score).join(", ")}`}>
             {scored.map((s) => (
-              <Link key={s.id} href={`/interview/${s.id}/report`} className="group flex flex-1 flex-col items-center justify-end gap-1">
-                <span className="text-xs tabular-nums text-muted group-hover:text-text">{Math.round(Number(s.overall_score))}</span>
-                <span className="w-full max-w-10 rounded-t bg-accent/80 group-hover:bg-accent" style={{ height: `${Math.max(4, Number(s.overall_score))}%` }} />
+              <Link key={s.id} href={`/interview/${s.id}/report`} className="group flex h-full flex-1 flex-col items-center justify-end gap-1">
+                <span className="text-sm tabular-nums text-muted group-hover:text-text">{Math.round(Number(s.overall_score))}</span>
+                <span className="w-full max-w-10 bg-accent/80 group-hover:bg-accent" style={{ height: `${Math.max(4, Number(s.overall_score))}%` }} />
               </Link>
             ))}
           </div>

@@ -33,7 +33,7 @@ export default async function ProblemPage({ params }: { params: Promise<{ slug: 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href="/dsa" className="text-sm text-muted hover:text-text">← DSA academy</Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{problem.title}</h1>
+          <h1 className="mt-1 page-title">{problem.title}</h1>
           <p className="mt-1 flex flex-wrap gap-1.5">{problem.topics.map((t) => <Link key={t} href={`/dsa?topic=${encodeURIComponent(t)}`}><Badge>{t}</Badge></Link>)}{slug in STRESS && <Badge tone="info">timed worst-case test</Badge>}</p>
           {problem.variantOf && PROBLEM_BY_SLUG[problem.variantOf] && <p className="mt-1 text-xs text-muted" data-testid="variant-of">Follow-up of <Link href={`/dsa/${problem.variantOf}`} className="underline">{PROBLEM_BY_SLUG[problem.variantOf].title}</Link></p>}
           {PROBLEMS.some((x) => x.variantOf === problem.slug) && <p className="mt-1 text-xs text-muted">Follow-ups: {PROBLEMS.filter((x) => x.variantOf === problem.slug).map((x, i) => <span key={x.slug}>{i ? ", " : ""}<Link href={`/dsa/${x.slug}`} className="underline">{x.title}</Link></span>)}</p>}

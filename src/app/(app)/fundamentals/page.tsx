@@ -20,7 +20,7 @@ export default async function FundamentalsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">CS fundamentals</h1>
+        <h1 className="page-title">CS fundamentals</h1>
         <p className="text-sm text-muted">Short graded quizzes on the four areas SDE interviews probe most. Every miss becomes a revision card, and your accuracy feeds the dashboard&apos;s readiness.</p>
       </div>
       <ul className="grid gap-4 md:grid-cols-2">
@@ -35,7 +35,7 @@ export default async function FundamentalsPage() {
                 </div>
                 <p className="text-xs text-muted">{t.questions.length} questions · {s.attempts ? `${s.attempts} attempt${s.attempts === 1 ? "" : "s"}, last ${s.last!.score}/${s.last!.total}` : "not attempted yet"}</p>
                 <div className="mt-auto flex flex-wrap gap-2">
-                  <Link href={`/fundamentals/${t.slug}/quiz`} className={buttonClasses("primary", "sm")}>Take a 10-question quiz</Link>
+                  <Link href={`/fundamentals/${t.slug}/quiz`} className={buttonClasses("secondary", "sm")}>Take a 10-question quiz</Link>
                   <Link href={`/fundamentals/${t.slug}`} className={buttonClasses("secondary", "sm")}>Key ideas & history</Link>
                 </div>
               </Card>

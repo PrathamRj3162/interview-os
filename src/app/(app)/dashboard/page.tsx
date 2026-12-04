@@ -3,7 +3,7 @@ import { dayKey } from "@/lib/progress/xp";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarClock, Clock, Target, Sparkles, CheckCircle2, Circle, ArrowRight } from "lucide-react";
-import { Card, Badge } from "@/components/ui/card";
+import { Card, Badge, ProgressBar } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { toggleTask } from "@/app/actions/tasks";
 import { requireUser } from "@/lib/supabase/server";
@@ -15,32 +15,27 @@ import { ROLES, LANGUAGES, COMPANY_TRACKS } from "@/lib/validation/profile";
 import { KINDS, type KindId } from "@/lib/interview/config";
 import { getPrefs } from "@/lib/prefs";
 import { copy } from "@/lib/copy";
-import { loadProgress } from "@/lib/progress/server";
+import { myProgress } from "@/lib/progress/server";
+import { Sprite } from "@/components/pixel/sprite";
 import { Emblem, TIER_COLOR } from "@/components/progress/emblem";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 function Metric({ label, value, empty }: { label: string; value: number | null; empty: string }) {
   return (
-    <div className="rounded-lg border border-border p-4">
-      <p className="text-sm text-muted">{label}</p>
-      {value === null ? (
-        <p className="mt-2 text-sm text-muted">{empty}</p>
-      ) : (
-        <>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{value}%</p>
-          <div className="mt-2 h-1.5 rounded-full bg-surface-2" role="presentation">
-            <div className="h-1.5 rounded-full bg-accent" style={{ width: `${value}%` }} />
-          </div>
-        </>
-      )}
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm text-muted">{label}</p>
+        {value === null ? <p className="text-xs text-muted">{empty}</p> : <p className="counter text-2xl">{value}%</p>}
+      </div>
+      <div className="mt-1.5"><ProgressBar value={value ?? 0} label={label} /></div>
     </div>
   );
 }
 
 export default async function DashboardPage() {
   const { supabase, user } = await requireUser();
-  const [profile, { vibe }, prog] = await Promise.all([getProfile(supabase, user.id), getPrefs(), loadProgress(supabase)]);
+  const [profile, { vibe }, prog] = await Promise.all([getProfile(supabase, user.id), getPrefs(), myProgress()]);
   const p = prog.progress;
   const levelPct = Math.round(((p.xp - p.levelStart) / Math.max(1, p.nextLevelAt - p.levelStart)) * 100);
   if (!profile?.onboarded_at) redirect("/onboarding");
@@ -93,27 +88,80 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{copy(vibe, "dashboardGreeting", { name: firstName })}</h1>
+        <h1 className="page-title">{copy(vibe, "dashboardGreeting", { name: firstName })}</h1>
         <p className="mt-1 text-muted">
           Preparing for {ROLES[profile.target_role as keyof typeof ROLES] ?? "an SDE role"} ·{" "}
           {COMPANY_TRACKS[profile.company_track as keyof typeof COMPANY_TRACKS] ?? ""}
         </p>
       </div>
 
-      <Link href="/progress" className="block rounded-[var(--radius-lg)] focus-visible:outline-none" data-testid="dashboard-rank">
-        <Card className="flex flex-wrap items-center gap-4 transition-colors hover:border-accent/60">
-          <Emblem rank={p.rank} size={56} />
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold" style={{ color: TIER_COLOR[p.rank.tier.id] }}>{p.rank.label}</span><span className="text-sm text-muted">Level {p.level} · {p.xp.toLocaleString("en-IN")} XP</span></p>
-            <div className="mt-2 h-1.5 max-w-md rounded-full bg-surface-2" aria-hidden><div className="h-1.5 rounded-full bg-accent" style={{ width: `${levelPct}%` }} /></div>
-            <p className="mt-1 text-xs text-muted">{vibe === "genz" ? p.rank.tier.tagline : p.rank.tier.pro}</p>
-          </div>
-          <div className="text-right text-sm">
-            <p className="font-mono tabular-nums">🔥 {p.streak.current} day{p.streak.current === 1 ? "" : "s"}</p>
-            <p className="text-xs text-muted">{prog.achievements.filter((a) => a.earnedAt).length} achievements</p>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Link href="/progress" className="block rounded-[var(--radius-lg)] focus-visible:outline-none lg:col-span-2" data-testid="dashboard-rank">
+          <Card className="flex h-full items-center gap-5 transition-colors hover:border-accent/60">
+            <Emblem rank={p.rank} size={92} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <p className="counter text-3xl" style={{ color: TIER_COLOR[p.rank.tier.id] }}>{p.rank.label}</p>
+                <p className="inline-flex items-center gap-1.5 text-sm"><Sprite name="flame" size={16} className={p.streak.current ? "text-warning" : "text-muted"} />{p.streak.current} day{p.streak.current === 1 ? "" : "s"}</p>
+              </div>
+              <p className="mt-1 text-sm text-muted">{vibe === "genz" ? p.rank.tier.tagline : p.rank.tier.pro}</p>
+              <div className="mt-3"><ProgressBar value={levelPct} label="Progress to next level" tone="primary" /></div>
+              <p className="mt-1.5 flex flex-wrap justify-between gap-x-3 text-xs tabular-nums text-muted">
+                <span>Level {p.level} · {p.xp.toLocaleString("en-IN")} / {p.nextLevelAt.toLocaleString("en-IN")} XP</span>
+                <span>{prog.achievements.filter((a) => a.earnedAt).length} achievements</span>
+              </p>
+            </div>
+          </Card>
+        </Link>
+        <Card className="flex flex-col border-primary/40">
+          <h2 className="font-medium">Recommended next step</h2>
+          <p className="mb-4 mt-2 text-sm text-muted">{next.text}</p>
+          <Link href={next.href} className={buttonClasses("primary", "md", "mt-auto self-start")}>{next.cta} <ArrowRight className="size-4" aria-hidden /></Link>
         </Card>
-      </Link>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="flex flex-col lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h2 className="section-title flex items-center gap-2"><Sprite name="quest" size={20} className="text-primary" />{copy(vibe, "questLog")}</h2>
+            <span className="text-xs text-muted">From your interview feedback</span>
+          </div>
+          {tasks.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
+              <p className="max-w-sm text-sm text-muted">{copy(vibe, "noTasks")}</p>
+              <Link href="/interview/new" className={buttonClasses("secondary", "sm")}>Start a mock interview</Link>
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-border">
+              {tasks.map((t) => (
+                <li key={t.id} className="flex items-start gap-3 py-2.5">
+                  <form action={toggleTask}>
+                    <input type="hidden" name="task_id" value={t.id} />
+                    <input type="hidden" name="done" value={t.done_at ? "0" : "1"} />
+                    <button type="submit" aria-label={t.done_at ? "Mark as not done" : "Mark as done"} className="mt-0.5 text-muted hover:text-accent">
+                      {t.done_at ? <CheckCircle2 className="size-5 text-success" /> : <Circle className="size-5" />}
+                    </button>
+                  </form>
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-sm ${t.done_at ? "text-muted line-through" : ""}`}>{t.title}</p>
+                    {t.reason && <p className="text-xs text-muted">{t.reason}{t.due_date < today && !t.done_at ? " · overdue" : ""}</p>}
+                  </div>
+                  {t.link && <Link href={t.link} className="text-xs text-accent hover:underline">Open</Link>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card className="space-y-4">
+          <div>
+            <h2 className="section-title">Readiness</h2>
+            <p className="text-xs text-muted">Computed only from your own attempts</p>
+          </div>
+          <Metric label="Coding accuracy" value={readiness.codingAccuracy} empty="No submissions yet" />
+          <Metric label="CS fundamentals" value={readiness.fundamentals} empty="No quizzes taken yet" />
+          <Metric label="Mock interviews" value={readiness.mockInterview} empty="No interviews completed yet" />
+        </Card>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="flex items-start gap-3">
@@ -147,54 +195,6 @@ export default async function DashboardPage() {
           </div>
         </Card>
       </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="font-medium">Today&apos;s tasks</h2>
-            <span className="text-xs text-muted">From your interview feedback</span>
-          </div>
-          {tasks.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">{copy(vibe, "noTasks")}</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border">
-              {tasks.map((t) => (
-                <li key={t.id} className="flex items-start gap-3 py-2.5">
-                  <form action={toggleTask}>
-                    <input type="hidden" name="task_id" value={t.id} />
-                    <input type="hidden" name="done" value={t.done_at ? "0" : "1"} />
-                    <button type="submit" aria-label={t.done_at ? "Mark as not done" : "Mark as done"} className="mt-0.5 text-muted hover:text-accent">
-                      {t.done_at ? <CheckCircle2 className="size-5 text-success" /> : <Circle className="size-5" />}
-                    </button>
-                  </form>
-                  <div className="min-w-0 flex-1">
-                    <p className={`text-sm ${t.done_at ? "text-muted line-through" : ""}`}>{t.title}</p>
-                    {t.reason && <p className="text-xs text-muted">{t.reason}{t.due_date < today && !t.done_at ? " · overdue" : ""}</p>}
-                  </div>
-                  {t.link && <Link href={t.link} className="text-xs text-accent hover:underline">Open</Link>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card>
-          <h2 className="font-medium">Recommended next step</h2>
-          <p className="mt-2 text-sm text-muted">{next.text}</p>
-          <Link href={next.href} className={buttonClasses("primary", "sm", "mt-4")}>{next.cta} <ArrowRight className="size-4" aria-hidden /></Link>
-        </Card>
-      </div>
-
-      <section aria-labelledby="readiness">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 id="readiness" className="font-medium">Readiness</h2>
-          <span className="text-xs text-muted">Computed only from your own attempts</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Metric label="Coding accuracy" value={readiness.codingAccuracy} empty="No submissions yet" />
-          <Metric label="CS fundamentals" value={readiness.fundamentals} empty="No quizzes taken yet" />
-          <Metric label="Mock interviews" value={readiness.mockInterview} empty="No interviews completed yet" />
-        </div>
-      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

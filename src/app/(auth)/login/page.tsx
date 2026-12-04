@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <h1 className="page-title">Welcome back</h1>
         <p className="mt-1 text-sm text-muted">Sign in to continue your preparation.</p>
       </div>
       <SetupNotice />

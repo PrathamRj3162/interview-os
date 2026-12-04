@@ -26,7 +26,7 @@ export default async function PrimerPage({ params }: { params: Promise<{ slug: s
     <article className="space-y-5">
       <div>
         <Link href="/system-design/primers" className="text-sm text-muted hover:text-text">← Building blocks</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{p.title}</h1>
+        <h1 className="mt-1 page-title">{p.title}</h1>
         {gate.preview(meta) && <p className="mt-1"><Badge>Preview — not live</Badge></p>}
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -38,7 +38,7 @@ export default async function PrimerPage({ params }: { params: Promise<{ slug: s
         <p className="mt-2 text-sm leading-6">{p.answer30}</p>
       </Card>
       <section aria-labelledby="check-h" className="space-y-2">
-        <h2 id="check-h" className="text-lg font-medium">Check yourself</h2>
+        <h2 id="check-h" className="section-title">Check yourself</h2>
         <PrimerCheck slug={p.slug} questions={primerQuestions(p)} />
       </section>
       {cases.length > 0 && (

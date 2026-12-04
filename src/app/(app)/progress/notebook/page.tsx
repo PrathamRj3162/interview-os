@@ -49,7 +49,7 @@ export default async function NotebookPage() {
     <div className="space-y-8">
       <div>
         <Link href="/progress" className="text-sm text-muted hover:text-text">← Progress</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Mistake notebook</h1>
+        <h1 className="mt-1 page-title">Mistake notebook</h1>
         <p className="text-sm text-muted">What your reports and the judge flagged, collected so you can revise it in one place.</p>
       </div>
 
@@ -57,7 +57,7 @@ export default async function NotebookPage() {
 
       {unsolved.size > 0 && (
         <section aria-labelledby="unsolved-h">
-          <h2 id="unsolved-h" className="mb-3 flex items-center gap-2 text-lg font-medium"><Repeat2 className="size-4 text-warning" aria-hidden />Attempted, not solved yet</h2>
+          <h2 id="unsolved-h" className="mb-3 flex items-center gap-2 section-title"><Repeat2 className="size-4 text-warning" aria-hidden />Attempted, not solved yet</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {[...unsolved.values()].map((u) => (
               <li key={u.slug}>
@@ -76,7 +76,7 @@ export default async function NotebookPage() {
 
       {topConcepts.length > 0 && (
         <section aria-labelledby="concepts-h">
-          <h2 id="concepts-h" className="mb-3 flex items-center gap-2 text-lg font-medium"><BookX className="size-4 text-accent" aria-hidden />Concepts you missed</h2>
+          <h2 id="concepts-h" className="mb-3 flex items-center gap-2 section-title"><BookX className="size-4 text-accent" aria-hidden />Concepts you missed</h2>
           <Card>
             <ul className="flex flex-wrap gap-2">
               {topConcepts.map((c) => (
@@ -90,7 +90,7 @@ export default async function NotebookPage() {
 
       {mistakes.length > 0 && (
         <section aria-labelledby="mistakes-h">
-          <h2 id="mistakes-h" className="mb-3 flex items-center gap-2 text-lg font-medium"><XCircle className="size-4 text-danger" aria-hidden />Important mistakes</h2>
+          <h2 id="mistakes-h" className="mb-3 flex items-center gap-2 section-title"><XCircle className="size-4 text-danger" aria-hidden />Important mistakes</h2>
           <ol className="space-y-2">
             {mistakes.map(({ m, r }, i) => (
               <li key={i}>

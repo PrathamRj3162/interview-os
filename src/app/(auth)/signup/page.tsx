@@ -10,7 +10,7 @@ export default function SignupPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Create your free account</h1>
+        <h1 className="page-title">Create your free account</h1>
         <p className="mt-1 text-sm text-muted">No payment details, no subscription.</p>
       </div>
       <SetupNotice />

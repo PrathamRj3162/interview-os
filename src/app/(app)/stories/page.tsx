@@ -41,12 +41,12 @@ export default async function StoriesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Story bank</h1>
+        <h1 className="page-title">Story bank</h1>
         <p className="text-sm text-muted">Write 8–10 real stories once, in STAR form. Each is mapped to Amazon&apos;s Leadership Principles, the themes Google describes as &ldquo;Googleyness&rdquo; and your target companies&apos; public values — a theme counts only when your own words show it. Then drill them: a 2-minute retell, a bar-raiser deep dive, or a values round.</p>
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
         <div className="space-y-3">
-          <h2 className="text-lg font-medium">Your stories <span className="text-sm font-normal text-muted">({stories.length}/10 suggested)</span></h2>
+          <h2 className="section-title">Your stories <span className="text-sm font-normal text-muted">({stories.length}/10 suggested)</span></h2>
           {stories.length === 0 ? <Card><p className="text-sm text-muted">No stories yet. Start with the project or problem you&apos;re proudest of.</p></Card> : (
             <ul className="space-y-2">
               {stories.map((s) => (
@@ -65,7 +65,7 @@ export default async function StoriesPage() {
           </Card>
         </div>
         <div className="space-y-3" data-testid="coverage">
-          <h2 className="text-lg font-medium">Coverage</h2>
+          <h2 className="section-title">Coverage</h2>
           <CoverageGrid title="Amazon Leadership Principles" themes={LP_THEMES} stories={stories} />
           <CoverageGrid title="Googleyness themes" themes={GOOGLEYNESS_THEMES} stories={stories} />
           {companies.map((c) => <CoverageGrid key={c} title={`${c} values`} themes={companyValueThemes(c)} stories={stories} />)}

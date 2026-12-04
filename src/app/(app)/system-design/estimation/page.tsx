@@ -18,7 +18,7 @@ export default async function EstimationPage() {
     <div className="space-y-5">
       <div>
         <Link href="/system-design" className="text-sm text-muted hover:text-text">← System design lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Estimation trainer</h1>
+        <h1 className="mt-1 page-title">Estimation trainer</h1>
         <p className="text-sm text-muted">Back-of-the-envelope maths like the estimates step of a design round. Within 25% counts as right; within 3× is the right order of magnitude. Every answer shows the working.</p>
         {gate.preview(ESTIMATION_META) && <p className="mt-1"><Badge>Preview — not live</Badge></p>}
       </div>

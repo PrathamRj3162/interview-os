@@ -6,19 +6,19 @@ type Size = "sm" | "md" | "lg";
 
 /**
  * primary  — the ONE main action per screen: neon yellow with a crisp retro offset shadow that "presses".
- * secondary/ghost — flat and calm.
+ * secondary — a quieter key with the same press. ghost — flat.
  */
 const variants: Record<Variant, string> = {
   primary:
     "bg-primary text-primary-fg font-semibold shadow-[var(--shadow-retro)] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-[var(--shadow-retro-pressed)]",
-  secondary: "bg-surface-2 border border-border text-text hover:bg-surface-3 hover:border-border-strong",
+  secondary: "bg-surface-2 border border-border-strong text-text shadow-[var(--shadow-key)] hover:bg-surface-3 active:translate-y-[2px] active:shadow-none",
   ghost: "text-text hover:bg-surface-2",
   danger: "bg-danger/15 text-danger border border-danger/40 hover:bg-danger/25",
 };
 const sizes: Record<Size, string> = {
   sm: "h-8 px-3 text-sm gap-1.5",
   md: "h-10 px-4 text-sm gap-2",
-  lg: "h-12 px-6 text-base gap-2",
+  lg: "h-13 px-7 gap-2 font-display text-2xl font-normal tracking-wide",
 };
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string) {

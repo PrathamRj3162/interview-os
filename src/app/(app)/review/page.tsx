@@ -29,7 +29,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Content review</h1>
+        <h1 className="page-title">Content review</h1>
         <p className="text-sm text-muted">Only <b>live</b> items are shown to users. Admins can open every item; anything not live is marked <b>Preview</b>. Items with failing checks can&apos;t go live. Editing an item bumps its version, which needs review again.</p>
         <p className="mt-2 flex flex-wrap gap-2 text-sm">
           <Badge>{counts.draft} draft</Badge><Badge>{counts.reviewed} reviewed</Badge><Badge>{counts.live} live</Badge>

@@ -1,5 +1,7 @@
 # Redesign: before / after
 
+> This page records the first redesign. The current look (0.21.0) is in `docs/screenshots` and at /design.
+
 Direction: "neon-retro, but grown-up" — 80% calm dev tool, 20% neon flavour (hero, wordmark, primary CTA, focus glow).
 Design system: [/design](https://interview-os-psi.vercel.app/design) · tokens in `src/app/globals.css` · WCAG AA enforced by `tests/design-tokens.test.ts`.
 

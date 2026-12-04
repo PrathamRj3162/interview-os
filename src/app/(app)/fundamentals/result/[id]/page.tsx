@@ -23,7 +23,7 @@ export default async function QuizResultPage({ params }: { params: Promise<{ id:
     <div className="space-y-6">
       <div>
         <Link href={`/fundamentals/${a.topic}`} className="text-sm text-muted hover:text-text">← {topic?.name ?? "Fundamentals"}</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{topic?.name} quiz — {a.score}/{a.total}</h1>
+        <h1 className="mt-1 page-title">{topic?.name} quiz — {a.score}/{a.total}</h1>
         <p className="text-sm text-muted">{missed ? `${missed} miss${missed === 1 ? "" : "es"} added to your revision deck.` : "Perfect score."}</p>
       </div>
       <div className="flex flex-wrap gap-2">

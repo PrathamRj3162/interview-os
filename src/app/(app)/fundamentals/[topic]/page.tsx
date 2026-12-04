@@ -23,7 +23,7 @@ export default async function TopicPage({ params, searchParams }: { params: Prom
     <div className="space-y-6">
       <div>
         <Link href="/fundamentals" className="text-sm text-muted hover:text-text">← CS fundamentals</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.name}</h1>
+        <h1 className="mt-1 page-title">{t.name}</h1>
         <p className="text-sm text-muted">{t.blurb}</p>
       </div>
       {err && <Card role="alert" className="border-danger/40 text-sm text-danger">Your quiz couldn&apos;t be saved. Please try again.</Card>}

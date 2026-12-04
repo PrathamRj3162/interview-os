@@ -20,7 +20,7 @@ export default async function DsaPathPage() {
     <div className="space-y-6">
       <div>
         <Link href="/dsa" className="text-sm text-muted hover:text-text">← DSA academy</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">12-week DSA path</h1>
+        <h1 className="mt-1 page-title">12-week DSA path</h1>
         <p className="text-sm text-muted">Patterns in the order they build on each other, about 10 problems a week from Easy to Hard, and one interview format to try each week. Solved <span className="font-mono tabular-nums" data-testid="path-progress">{done}/{total}</span>.</p>
       </div>
       <ol className="grid gap-4 md:grid-cols-2" aria-label="Weeks">

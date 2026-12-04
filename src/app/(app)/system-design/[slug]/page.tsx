@@ -46,7 +46,7 @@ export default async function DesignCasePage({ params }: { params: Promise<{ slu
     <article className="space-y-5">
       <div>
         <Link href="/system-design" className="text-sm text-muted hover:text-text">← System design lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{c.title}</h1>
+        <h1 className="mt-1 page-title">{c.title}</h1>
         <p className="mt-1 flex gap-1.5"><Badge>{c.kind === "hld" ? "High-level" : "Low-level"}</Badge><Badge>{c.level}</Badge>{gate.preview(meta) && <Badge>Preview — not live</Badge>}</p>
       </div>
       <Card>

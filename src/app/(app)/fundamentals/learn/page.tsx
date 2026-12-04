@@ -15,7 +15,7 @@ export default async function LessonsIndex() {
     <div className="space-y-6">
       <div>
         <Link href="/fundamentals" className="text-sm text-muted hover:text-text">← CS fundamentals</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Lessons</h1>
+        <h1 className="mt-1 page-title">Lessons</h1>
         <p className="text-sm text-muted">Short pages with the concept, a diagram, a 30-second interview answer, likely follow-ups and traps — then explain it yourself and get graded on the key points.</p>
       </div>
       {visible.length === 0 && <Card><p className="text-sm text-muted">Lessons are being reviewed and will appear here soon.</p></Card>}
@@ -23,7 +23,7 @@ export default async function LessonsIndex() {
         const ls = visible.filter((l) => l.subject === s);
         return ls.length > 0 && (
           <section key={s} className="space-y-2">
-            <h2 className="text-lg font-medium">{SUBJECTS[s]}</h2>
+            <h2 className="section-title">{SUBJECTS[s]}</h2>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {ls.map((l) => (
                 <li key={l.slug}><Link href={`/fundamentals/learn/${l.slug}`} className="block h-full rounded-[var(--radius-lg)]"><Card className="h-full p-3 transition-colors hover:border-accent/60">

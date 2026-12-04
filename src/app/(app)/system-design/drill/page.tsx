@@ -18,7 +18,7 @@ export default async function DesignDrillPage() {
     <div className="space-y-5">
       <div>
         <Link href="/system-design" className="text-sm text-muted hover:text-text">← System design lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Design fundamentals drill</h1>
+        <h1 className="mt-1 page-title">Design fundamentals drill</h1>
         <p className="text-sm text-muted">Five short scenario questions in 15 minutes, like the design Q&A in many fresher loops. Answer in a few sentences each. You&apos;re graded on the key points an interviewer listens for: a point counts only if your own words cover it. Missed points become revision cards.</p>
       </div>
       {picked.length < 5 ? <Card><p className="text-sm text-muted">The scenario questions are being reviewed and will be available soon.</p></Card> : <DesignDrill questions={picked} />}

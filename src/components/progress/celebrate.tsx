@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PartyPopper, X } from "lucide-react";
+import { X } from "lucide-react";
+import { Sprite } from "@/components/pixel/sprite";
 
 /**
  * Celebrates a new level or rank once per device: compares with what this browser last saw.
@@ -26,7 +27,7 @@ export function Celebrate({ level, rankIndex, rankLabel, earned, genz }: { level
       <div aria-hidden className="confetti pointer-events-none absolute inset-0">
         {Array.from({ length: 18 }, (_, i) => <span key={i} style={{ left: `${(i * 53) % 100}%`, animationDelay: `${(i % 6) * 0.12}s`, background: ["var(--primary)", "var(--accent)", "var(--success)", "var(--info)"][i % 4] }} />)}
       </div>
-      <p className="relative flex items-center gap-2 font-medium"><PartyPopper className="size-4 text-primary" aria-hidden />{msg}
+      <p className="relative flex items-center gap-2 font-medium"><Sprite name="star" size={18} className="text-primary" />{msg}
         <button type="button" onClick={() => setMsg(null)} className="ml-auto rounded p-1 text-muted hover:text-text" aria-label="Dismiss"><X className="size-4" /></button>
       </p>
     </div>

@@ -29,7 +29,7 @@ export default async function LldLessonPage({ params }: { params: Promise<{ slug
     <article className="space-y-5">
       <div>
         <Link href="/system-design/lld" className="text-sm text-muted hover:text-text">← LLD lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{l.title}</h1>
+        <h1 className="mt-1 page-title">{l.title}</h1>
         <p className="mt-1 text-sm text-muted">{l.summary}</p>
         {gate.preview(meta) && <p className="mt-1"><Badge>Preview — not live</Badge></p>}
       </div>

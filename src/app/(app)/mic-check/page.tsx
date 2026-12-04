@@ -10,7 +10,7 @@ export default async function MicCheckPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Mic check</h1>
+        <h1 className="page-title">Mic check</h1>
         <p className="text-sm text-muted">Test your microphone, background noise, speech recognition and the interviewer&apos;s voice before a voice interview.</p>
       </div>
       <MicCheck sttServer={sttAvailable()} />

@@ -18,7 +18,7 @@ export default async function OnboardingPage() {
     <div className="px-4">
       <header className="mx-auto flex max-w-4xl items-center justify-between py-5"><Logo href="/dashboard" /><SignOutButton /></header>
       <main className="mx-auto max-w-4xl pb-16">
-        <h1 className="text-2xl font-semibold tracking-tight">Let&apos;s build your preparation profile</h1>
+        <h1 className="page-title">Let&apos;s build your preparation profile</h1>
         <p className="mt-1 mb-8 text-muted">Takes about a minute. You can change any of this later in Settings.</p>
         <ProfileForm
           mode="onboarding"

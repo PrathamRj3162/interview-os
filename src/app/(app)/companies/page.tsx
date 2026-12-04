@@ -18,7 +18,7 @@ export default async function CompaniesPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Company styles</h1>
+        <h1 className="page-title">Company styles</h1>
         <p className="mt-1 text-sm text-muted">Practise in the style a company is commonly reported to interview in: the interviewer adapts its focus and behavioural themes, and DSA rounds favour those topics.</p>
       </div>
       <Card className="flex gap-3 border-warning/40 text-sm" data-testid="company-disclaimer">
@@ -27,7 +27,7 @@ export default async function CompaniesPage() {
       </Card>
       {SEGMENTS.map((seg) => (
         <section key={seg} aria-labelledby={`seg-${seg}`}>
-          <h2 id={`seg-${seg}`} className="mb-3 text-lg font-medium">{seg}</h2>
+          <h2 id={`seg-${seg}`} className="mb-3 section-title">{seg}</h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {COMPANY_STYLES.filter((c) => c.segment === seg).map((c) => (
               <li key={c.name}>
@@ -38,7 +38,7 @@ export default async function CompaniesPage() {
                   <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-medium text-muted">DSA topics:</span>{c.dsaTopics.map((t) => <Badge key={t} tone="accent">{t} <span className="ml-1 opacity-70">{topicCount(t)}</span></Badge>)}</div>
                   <div className="text-sm"><span className="text-xs font-medium text-muted">Behavioural themes: </span>{c.values.join(" · ")}</div>
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    <Link href={`/interview/new?kind=company&company=${encodeURIComponent(c.name)}`} className={buttonClasses("primary", "sm")}>Company-style loop</Link>
+                    <Link href={`/interview/new?kind=company&company=${encodeURIComponent(c.name)}`} className={buttonClasses("secondary", "sm")}>Company-style loop</Link>
                     <Link href={`/interview/new?kind=dsa&company=${encodeURIComponent(c.name)}`} className={buttonClasses("secondary", "sm")}>DSA in this style</Link>
                   </div>
                 </Card>

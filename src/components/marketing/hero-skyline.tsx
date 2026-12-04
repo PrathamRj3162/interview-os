@@ -1,64 +1,48 @@
 /**
- * Original, generated neon skyline (deterministic pseudo-random buildings + lit windows),
- * a perspective grid floor and scanlines. Pure SVG/CSS: ~0 KB of images, no layout shift.
+ * Original generated 16-bit night skyline: stars, a cratered pixel moon, two rows of stepped buildings with lit
+ * windows and a tiled street. Deterministic, pure SVG on an 8px grid: ~0 KB of images, no layout shift.
  */
 function rng(seed: number) {
   return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
+const G = 8;
+const snap = (n: number) => Math.round(n / G) * G;
+const W = 1440, H = 520;
+const CRATERS = [[1080, 120, 32, 24], [1136, 160, 24, 16], [1088, 184, 16, 16], [1144, 112, 16, 8]];
 
 export function HeroSkyline() {
   const r = rng(42);
-  const far: { x: number; w: number; h: number }[] = [];
-  const near: { x: number; w: number; h: number; windows: { x: number; y: number; c: string }[] }[] = [];
-  for (let x = -10; x < 1440; ) { const w = 30 + r() * 60; far.push({ x, w, h: 120 + r() * 200 }); x += w + 4; }
-  for (let x = -20; x < 1440; ) {
-    const w = 50 + r() * 90, h = 90 + r() * 230, windows: { x: number; y: number; c: string }[] = [];
-    for (let wy = 520 - h + 14; wy < 505; wy += 14) for (let wx = x + 8; wx < x + w - 8; wx += 12) {
-      const v = r(); if (v > 0.86) windows.push({ x: wx, y: wy, c: v > 0.95 ? "#ff4fd8" : v > 0.9 ? "#3ddcff" : "#ffd43b" });
+  const stars = Array.from({ length: 30 }, () => ({ x: snap(780 + r() * 660), y: snap(r() * 300), s: r() > 0.8 ? 4 : 2, t: r() > 0.8 }));
+  const moon = Array.from({ length: 18 }, (_, i) => {
+    const half = snap(Math.sqrt(Math.max(0, 72 ** 2 - ((i - 8.5) * G) ** 2)));
+    return { y: 88 + i * G, half };
+  });
+  const row = (min: number, span: number, wMin: number, wSpan: number) => {
+    const out: { x: number; w: number; h: number; step: number }[] = [];
+    for (let x = -16; x < W; ) { const w = snap(wMin + r() * wSpan), h = snap(min + r() * span); out.push({ x, w, h, step: r() > 0.5 ? snap(w / 4) : 0 }); x += w; }
+    return out;
+  };
+  const far = row(130, 130, 48, 80), near = row(50, 120, 72, 96);
+  const windows = near.flatMap((b) => {
+    const out: { x: number; y: number; c: string }[] = [];
+    for (let y = H - b.h + 16; y < H - 12; y += 16) for (let x = b.x + 8; x < b.x + b.w - 8; x += 16) {
+      const v = r(); if (v > 0.8) out.push({ x, y, c: v > 0.95 ? "var(--glow-cyan)" : v > 0.92 ? "var(--glow-pink)" : "var(--primary)" });
     }
-    near.push({ x, w, h, windows }); x += w + 6 + r() * 10;
-  }
+    return out;
+  });
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <svg className="absolute inset-x-0 bottom-[22%] h-[70%] w-full" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0b0a12" />
-            <stop offset="0.55" stopColor="#2a1240" />
-            <stop offset="1" stopColor="#5b1a5e" />
-          </linearGradient>
-          <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
-            <stop offset="0" stopColor="#ff4fd8" stopOpacity="0.55" />
-            <stop offset="1" stopColor="#ff4fd8" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <rect width="1440" height="520" fill="url(#sky)" />
-        <circle cx="720" cy="430" r="260" fill="url(#sun)" />
-        <g fill="#1a1030" opacity="0.9">{far.map((b, i) => <rect key={i} x={b.x} y={520 - b.h} width={b.w} height={b.h} />)}</g>
-        <g>
-          {near.map((b, i) => (
-            <g key={i}>
-              <rect x={b.x} y={520 - b.h} width={b.w} height={b.h} fill="#0e0b18" stroke="#3ddcff" strokeOpacity="0.18" />
-              {b.windows.map((w, j) => <rect key={j} x={w.x} y={w.y} width="5" height="6" fill={w.c} opacity="0.75" />)}
-            </g>
-          ))}
-        </g>
+      <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#0b0a12_0_40%,#120e20_40%_58%,#1a1230_58%_74%,#251741_74%)]" />
+      <svg className="absolute inset-x-0 bottom-10 h-[min(520px,85%)] w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" shapeRendering="crispEdges">
+        {stars.map((s, i) => <rect key={i} x={s.x} y={s.y} width={s.s} height={s.s} fill="#eceaf4" opacity="0.6" className={s.t ? "twinkle" : undefined} style={s.t ? { animationDelay: `${(i % 7) * 0.4}s` } : undefined} />)}
+        {moon.map((m, i) => <rect key={i} x={1120 - m.half} y={m.y} width={m.half * 2} height={G} fill="#e9dfb8" />)}
+        {CRATERS.map(([x, y, w, h]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} fill="#c9bd92" />)}
+        <g fill="#1c1533">{far.map((b, i) => <g key={i}><rect x={b.x} y={H - b.h} width={b.w} height={b.h} />{b.step > 0 && <rect x={b.x + b.step} y={H - b.h - 16} width={b.w - b.step * 2} height="16" />}</g>)}</g>
+        <g fill="#0e0b18">{near.map((b, i) => <g key={i}><rect x={b.x} y={H - b.h} width={b.w} height={b.h} />{b.step > 0 && <rect x={b.x + b.step} y={H - b.h - 8} width={b.w - b.step * 2} height="8" />}</g>)}</g>
+        {windows.map((w, i) => <rect key={i} x={w.x} y={w.y} width="6" height="8" fill={w.c} opacity="0.6" />)}
       </svg>
-      {/* perspective grid floor as static SVG lines (a CSS 3D transform here cost ~3s of paint on mobile) */}
-      <svg className="absolute inset-x-0 bottom-0 h-[24%] w-full" viewBox="0 0 1440 200" preserveAspectRatio="none">
-        {Array.from({ length: 25 }, (_, i) => {
-          const x = -1440 + i * 120;
-          return <line key={`v${i}`} x1={720 + (x - 720) * 0.08} y1="0" x2={x} y2="200" stroke="#3ddcff" strokeOpacity="0.22" strokeWidth="1" vectorEffect="non-scaling-stroke" />;
-        })}
-        {[0, 8, 20, 36, 58, 86, 122, 166].map((y, i) => (
-          <line key={`h${i}`} x1="0" y1={y} x2="1440" y2={y} stroke="#ff4fd8" strokeOpacity={0.12 + i * 0.03} strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        ))}
-      </svg>
-      <div className="scanlines absolute inset-0 opacity-60" />
-      {/* dark overlay keeps text AA-readable */}
-      <div className="absolute inset-0 bg-gradient-to-b from-bg/60 via-bg/30 to-bg" />
-      {/* soft vignette behind the headline for contrast */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_45%,rgb(11_10_18/0.55),transparent)]" />
+      {/* tiled street */}
+      <div className="absolute inset-x-0 bottom-0 h-10 border-t-4 border-accent/50 bg-[#0e0b18] bg-[linear-gradient(to_right,rgb(167_139_250/0.14)_0_50%,transparent_50%)] bg-[length:32px_100%]" />
     </div>
   );
 }

@@ -42,7 +42,7 @@ export default async function PlannerPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Study planner</h1>
+          <h1 className="page-title">Study planner</h1>
           <p className="text-sm text-muted">Your next 7 days, sized to your {budget}-minute daily budget{prof?.deadline ? ` and your ${new Date(prof.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} deadline` : ""}. Tasks come from your reports, unsolved problems, weak patterns, quiz accuracy and due cards.</p>
         </div>
         <PlanWeekButton />

@@ -22,7 +22,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <article className="space-y-5">
       <div>
         <Link href="/projects" className="text-sm text-muted hover:text-text">← Projects</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{p.title}</h1>
+        <h1 className="mt-1 page-title">{p.title}</h1>
         {p.repo_url && <a href={p.repo_url} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1 text-sm text-muted hover:text-text"><GitBranch className="size-4" aria-hidden />{p.repo_url.replace("https://github.com/", "")}</a>}
       </div>
       <div className="flex flex-wrap gap-2">

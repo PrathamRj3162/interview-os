@@ -13,13 +13,13 @@ export function XpChart({ data }: { data: { date: string; xp: number }[] }) {
           return (
             <g key={d.date}>
               <title>{`${d.date}: ${d.xp} XP`}</title>
-              <rect x={i * (bw + gap)} y={h - bh} width={bw} height={bh} rx="2" fill={d.xp ? "var(--accent)" : "transparent"} />
+              <rect x={i * (bw + gap)} y={h - bh} width={bw} height={bh} shapeRendering="crispEdges" fill={d.xp ? "var(--accent)" : "transparent"} />
             </g>
           );
         })}
         <text x="0" y={h + 14} fontSize="11" fill="var(--muted)">{data[0]?.date.slice(5)}</text>
         <text x={w} y={h + 14} fontSize="11" fill="var(--muted)" textAnchor="end">today</text>
-        <text x={w} y="10" fontSize="11" fill="var(--muted)" textAnchor="end">max {max} XP/day</text>
+        <text x="0" y="10" fontSize="11" fill="var(--muted)">max {max} XP/day</text>
       </svg>
       <figcaption className="mt-1 text-xs text-muted">{total} XP over {active} active day{active === 1 ? "" : "s"} in the last {data.length} days.</figcaption>
     </figure>

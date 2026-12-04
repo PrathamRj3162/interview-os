@@ -29,7 +29,7 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
     <article className="space-y-6">
       <div>
         <Link href="/dsa" className="text-sm text-muted hover:text-text">← DSA academy</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{p.title}</h1>
+        <h1 className="mt-1 page-title">{p.title}</h1>
         <p className="mt-1 text-muted">{p.summary}</p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -49,7 +49,7 @@ export default async function PatternPage({ params }: { params: Promise<{ slug: 
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{p.pitfalls.map((x) => <li key={x}>{x}</li>)}</ul>
       </Card>
       <section aria-labelledby="practice-h">
-        <h2 id="practice-h" className="mb-3 text-lg font-medium">Practise this pattern ({problems.filter((x) => status[x.slug] === "solved").length}/{problems.length} solved)</h2>
+        <h2 id="practice-h" className="mb-3 section-title">Practise this pattern ({problems.filter((x) => status[x.slug] === "solved").length}/{problems.length} solved)</h2>
         <Card className="p-0">
           <ul className="divide-y divide-border">
             {problems.map((x) => {

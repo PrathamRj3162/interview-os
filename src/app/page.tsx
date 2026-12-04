@@ -1,10 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
-import { FileText, Code2, Mic, ClipboardCheck, CalendarCheck, ShieldCheck, Network, BookOpen } from "lucide-react";
+import { FileText, Code2, Mic, ShieldCheck, Network, BookOpen, Timer, Bot } from "lucide-react";
 import { SiteHeader, SiteFooter } from "@/components/marketing/site-header";
 import { HeroSkyline } from "@/components/marketing/hero-skyline";
 import { buttonClasses } from "@/components/ui/button";
-import { Badge } from "@/components/ui/card";
+import { Sprite } from "@/components/pixel/sprite";
+import { Emblem, TIER_COLOR } from "@/components/progress/emblem";
+import { TIERS, DIVISIONS, LEVELS_PER_DIVISION, rankForLevel } from "@/lib/progress/xp";
 import { getPrefs } from "@/lib/prefs";
 import { copy } from "@/lib/copy";
 
@@ -15,14 +17,14 @@ const STEPS = [
 ];
 
 const FEATURES = [
-  { icon: FileText, title: "Resume intelligence", body: "Transparent score, claim-by-claim questions, weak-spot detection. Rewrites never invent numbers." },
-  { icon: Mic, title: "Adaptive mock interviews", body: "Nine interviewer styles, ten round types, five difficulty levels. Practice mode gives hints; mock mode doesn't." },
-  { icon: ClipboardCheck, title: "Evidence-based reports", body: "Every score cites your own words. Quotes that can't be found in your transcript are thrown out." },
-  { icon: CalendarCheck, title: "Plan that adapts", body: "Weaknesses from each report become dated tasks on your dashboard." },
-  { icon: Code2, title: "DSA live coding", body: "Problem bank, editor and real test runs in your browser — coming next.", soon: true },
-  { icon: Network, title: "System design lab", body: "LLD and HLD walkthroughs with diagrams and trade-off drills.", soon: true },
-  { icon: BookOpen, title: "CS fundamentals", body: "OS, DBMS, networks and OOP with deterministic quizzes.", soon: true },
-  { icon: ShieldCheck, title: "Private by default", body: "RLS on every table, private resume storage, AI only with consent, one-click deletion." },
+  { icon: Mic, title: "Mock interviews", body: "Voice or text, nine interviewer styles and ten round types. Every score cites your own words." },
+  { icon: Code2, title: "DSA academy", body: "350 problems with hidden tests, 13 pattern guides and a live-coding round that reads your code." },
+  { icon: Network, title: "System design lab", body: "24 cases, a whiteboard the interviewer can read, and curveballs halfway through." },
+  { icon: BookOpen, title: "CS fundamentals", body: "93 lessons, a SQL lab in your browser, and puzzles that check you can predict the output." },
+  { icon: Timer, title: "Online assessments", body: "28 timed presets styled on public candidate reports, with auto-submit and hidden tests." },
+  { icon: Bot, title: "AI-assisted round", body: "Fix a broken repo against the clock, with a helper that explains but won't write the fix." },
+  { icon: FileText, title: "Resume intelligence", body: "A score with the maths shown, and the questions your claims will attract." },
+  { icon: ShieldCheck, title: "Private by default", body: "Your data is yours: private storage, AI only with consent, one-click deletion." },
 ];
 
 const FAQ = [
@@ -44,53 +46,70 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
         <section className="relative isolate overflow-hidden border-b border-border">
           <HeroSkyline />
-          <div className="relative mx-auto flex min-h-[min(46rem,92vh)] max-w-6xl flex-col items-center justify-center px-4 py-24 text-center">
-            <Badge tone="primary" className="mb-6">Free · no card · no subscription</Badge>
-            <h1 className="max-w-4xl font-display text-4xl font-bold leading-[1.1] tracking-wide sm:text-6xl">
+          <div className="relative mx-auto flex min-h-[min(44rem,90vh)] max-w-6xl flex-col items-start justify-center px-4 pb-44 pt-16">
+            <h1 className="max-w-3xl font-display text-6xl font-normal leading-[0.9] tracking-wide sm:text-8xl">
               Practise the interview <span className="text-primary">before</span> the interview.
             </h1>
-            <p className="mt-6 max-w-2xl text-lg text-text/85">
-              Resume-aware SDE prep: an interviewer that grills your real projects, adaptive mock rounds, and reports that show exactly what to fix.
+            <p className="mt-6 max-w-xl text-lg text-text/90">
+              Mock rounds that grill your real projects, reports that show exactly what to fix, and XP for the work you actually put in.
             </p>
-            <Link href="/signup" className={buttonClasses("primary", "lg", "mt-10")}>{copy(vibe, "heroCta")}</Link>
+            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
+              <Link href="/signup" className={buttonClasses("primary", "lg")}><Sprite name="cursor" size={16} className="nudge" />{copy(vibe, "heroCta")}</Link>
+              <p className="text-sm text-text/90">Free. No card, no subscription.</p>
+            </div>
           </div>
         </section>
 
         <section aria-labelledby="how-h" className="mx-auto max-w-6xl px-4 py-20">
-          <h2 id="how-h" className="text-2xl font-semibold tracking-tight">How it works</h2>
-          <ol className="mt-8 grid gap-6 md:grid-cols-3">
+          <h2 id="how-h" className="page-title">How it works</h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-0">
             {STEPS.map(([t, b], i) => (
-              <li key={t} className="rounded-[var(--radius-lg)] border border-border bg-surface p-6">
-                <span className="font-mono text-sm text-accent">0{i + 1}</span>
-                <h3 className="mt-2 font-medium">{t}</h3>
-                <p className="mt-1.5 text-sm text-muted">{b}</p>
+              <li key={t} className="relative md:pr-8">
+                {i < STEPS.length - 1 && <span aria-hidden className="pixel-bar absolute left-14 right-3 top-5 hidden h-1 bg-border-strong md:block" />}
+                <span className="counter grid size-11 place-items-center rounded-[var(--radius-lg)] border-2 border-primary bg-bg text-2xl text-primary">{i + 1}</span>
+                <h3 className="section-title mt-4">{t}</h3>
+                <p className="mt-2 text-muted">{b}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="feat-h" className="mx-auto max-w-6xl px-4 pb-20">
-          <h2 id="feat-h" className="text-2xl font-semibold tracking-tight">Everything an SDE loop tests</h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(({ icon: Icon, title, body, soon }) => (
-              <div key={title} className="rounded-[var(--radius-lg)] border border-border bg-surface p-5">
-                <div className="flex items-center justify-between"><Icon className="size-5 text-accent" aria-hidden />{soon && <Badge>Soon</Badge>}</div>
-                <h3 className="mt-3 font-medium">{title}</h3>
-                <p className="mt-1.5 text-sm text-muted">{body}</p>
-              </div>
-            ))}
+        <section aria-labelledby="feat-h" className="border-y border-border bg-surface">
+          <div className="mx-auto max-w-6xl px-4 py-20">
+            <h2 id="feat-h" className="page-title">Everything an SDE loop tests</h2>
+            <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+              {FEATURES.map(({ icon: Icon, title, body }) => (
+                <li key={title} className="flex gap-4">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-lg)] border border-border-strong bg-surface-3 text-accent"><Icon className="size-5" aria-hidden /></span>
+                  <div><h3 className="font-medium">{title}</h3><p className="mt-1 text-sm leading-6 text-muted">{body}</p></div>
+                </li>
+              ))}
+            </ul>
           </div>
+        </section>
+
+        <section aria-labelledby="rank-h" className="mx-auto max-w-6xl px-4 py-20">
+          <h2 id="rank-h" className="page-title">Climb from Intern to Principal</h2>
+          <p className="mt-3 max-w-2xl text-muted">Interviews, solved problems, tasks and streaks earn XP. The formula is public, and it only counts work you really did.</p>
+          <ol className="mt-10 grid grid-cols-3 gap-x-4 gap-y-8 sm:grid-cols-4 lg:grid-cols-7">
+            {TIERS.map((t, i) => (
+              <li key={t.id} className="flex flex-col items-center gap-2 text-center">
+                <Emblem rank={rankForLevel(i * DIVISIONS.length * LEVELS_PER_DIVISION)} size={72} />
+                <span className="text-sm font-medium" style={{ color: TIER_COLOR[t.id] }}>{t.name}</span>
+              </li>
+            ))}
+          </ol>
         </section>
 
         <section aria-labelledby="preview-h" className="mx-auto max-w-6xl px-4 pb-20">
           <h2 id="preview-h" className="sr-only">Product preview</h2>
-          <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface p-2 shadow-[0_0_80px_-20px_rgb(167_139_250/0.35)]">
+          <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface p-2 shadow-[8px_8px_0_0_rgb(167_139_250/0.22)]">
             <Image src="/preview-dashboard.png" alt="The Interview OS dashboard: today's tasks, recommended next step, readiness and recent interviews" width={1440} height={900} className="h-auto w-full rounded-[var(--radius-lg)]" sizes="(min-width: 1152px) 1136px, 100vw" />
           </div>
         </section>
 
         <section aria-labelledby="faq-h" className="mx-auto max-w-3xl px-4 pb-24">
-          <h2 id="faq-h" className="text-2xl font-semibold tracking-tight">FAQ</h2>
+          <h2 id="faq-h" className="page-title">FAQ</h2>
           <div className="mt-6 divide-y divide-border rounded-[var(--radius-lg)] border border-border bg-surface">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group px-5 py-4">

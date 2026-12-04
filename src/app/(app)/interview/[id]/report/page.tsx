@@ -74,7 +74,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <div>
           <Link href="/interview" className="text-sm text-muted hover:text-text">← Interviews</Link>
           {iv.loop_id && <Link href={`/loops/${iv.loop_id}`} className="ml-3 text-sm font-medium text-accent hover:underline" data-testid="back-to-loop">Continue your loop →</Link>}
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{KINDS[iv.kind]?.name}{r.dsa ? ` · ${r.dsa.problem.title}` : ""} — report</h1>
+          <h1 className="mt-1 page-title">{KINDS[iv.kind]?.name}{r.dsa ? ` · ${r.dsa.problem.title}` : ""} — report</h1>
           <p className="text-sm text-muted">
             {PERSONAS[iv.persona]?.name} · {iv.difficulty} · {iv.mode} · {new Date(iv.started_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
             {xpEarned > 0 && <> · <Link href="/progress" className="text-success underline-offset-2 hover:underline">+{xpEarned} XP</Link></>}
@@ -105,7 +105,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       )}
       {r.references && r.references.length > 0 && (
         <section aria-labelledby="ref-h" className="space-y-2" data-testid="references">
-          <h2 id="ref-h" className="text-lg font-medium">Reference answers</h2>
+          <h2 id="ref-h" className="section-title">Reference answers</h2>
           <div className="grid gap-3 md:grid-cols-2">{r.references.map((x, i) => <Card key={i} className="space-y-1 text-sm"><p className="font-medium">{x.title}</p><p className="leading-6">{x.text}</p><p className="text-xs text-muted">{x.source}</p></Card>)}</div>
         </section>
       )}
@@ -153,13 +153,13 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       {r.copilot && <CopilotSection c={r.copilot} />}
       {!r.dsa && !r.mc && r.code && (
         <section aria-labelledby="code-h" className="space-y-3">
-          <h2 id="code-h" className="text-lg font-medium">Your final code</h2>
+          <h2 id="code-h" className="section-title">Your final code</h2>
           <AnnotatedCode code={r.code} />
         </section>
       )}
 
       <section aria-labelledby="rubric-h">
-        <h2 id="rubric-h" className="mb-3 text-lg font-medium">Rubric</h2>
+        <h2 id="rubric-h" className="mb-3 section-title">Rubric</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {r.categories.map((c) => <RubricCard key={c.id} c={c} scale={r.scale} />)}
         </div>
@@ -202,7 +202,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       </section>
 
       <section aria-labelledby="qa-h">
-        <h2 id="qa-h" className="mb-3 text-lg font-medium">Question-by-question feedback</h2>
+        <h2 id="qa-h" className="mb-3 section-title">Question-by-question feedback</h2>
         <ol className="space-y-3">
           {r.questions.map((q) => (
             <li key={q.index}>
@@ -294,7 +294,7 @@ function MetricsStrip({ r }: { r: ViewReport }) {
   }
   return (
     <section aria-labelledby="metrics-h">
-      <h2 id="metrics-h" className="mb-3 flex items-center gap-2 text-lg font-medium"><Timer className="size-4 text-muted" aria-hidden />Measured, not judged</h2>
+      <h2 id="metrics-h" className="mb-3 flex items-center gap-2 section-title"><Timer className="size-4 text-muted" aria-hidden />Measured, not judged</h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {items.map(([label, value, hint]) => (
           <Card key={label} className="p-4" title={hint}>
@@ -401,7 +401,7 @@ function DsaSection({ d, code }: { d: DsaReport; code?: ViewReport["code"] }) {
   const accepted = best?.status === "accepted";
   return (
     <section aria-labelledby="coding-h" className="space-y-3">
-      <h2 id="coding-h" className="text-lg font-medium">Coding — {d.problem.title} <span className="text-sm font-normal capitalize text-muted">({d.problem.difficulty})</span></h2>
+      <h2 id="coding-h" className="section-title">Coding — {d.problem.title} <span className="text-sm font-normal capitalize text-muted">({d.problem.difficulty})</span></h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card><p className="text-xs text-muted">Judge result</p><p className={`mt-1 font-semibold ${accepted ? "text-success" : best ? "text-danger" : "text-muted"}`}>{best ? `${SUB_LABEL[best.status] ?? best.status} · ${best.passed}/${best.total}` : "Not submitted"}</p><p className="mt-1 text-xs text-muted">{d.submissions.length} submission{d.submissions.length === 1 ? "" : "s"}</p></Card>
         <Card><p className="text-xs text-muted">Runs on examples</p><p className="mt-1 font-semibold tabular-nums">{d.browserRuns + d.judgeRuns}</p><p className="mt-1 text-xs text-muted">{d.language}</p></Card>
@@ -445,7 +445,7 @@ function DesignSection({ d }: { d: DesignReport }) {
   const cov = d.coverage;
   return (
     <section aria-labelledby="design-h" className="space-y-3" data-testid="design-report">
-      <h2 id="design-h" className="text-lg font-medium">System design{d.case ? ` · ${d.case.title}` : ""}</h2>
+      <h2 id="design-h" className="section-title">System design{d.case ? ` · ${d.case.title}` : ""}</h2>
       <div className="grid gap-3 md:grid-cols-3">
         <Card className="p-4">
           <p className="text-xs text-muted">Scored against</p>
@@ -509,7 +509,7 @@ function McSection({ m }: { m: McReport }) {
   const d = m.diff;
   return (
     <section aria-labelledby="mc-h" className="space-y-3" data-testid="mc-report">
-      <h2 id="mc-h" className="text-lg font-medium">Machine coding · {m.problem.title}</h2>
+      <h2 id="mc-h" className="section-title">Machine coding · {m.problem.title}</h2>
       <div className="grid gap-3 md:grid-cols-3">
         <Card className="p-4">
           <p className="text-xs text-muted">Hidden tests (final submit)</p>
@@ -553,7 +553,7 @@ function FundamentalsSection({ f }: { f: FundamentalsReport }) {
   const asked = f.items.filter((x) => x.asked);
   return (
     <section aria-labelledby="fund-h" className="space-y-3" data-testid="fundamentals-report">
-      <h2 id="fund-h" className="text-lg font-medium">Key points</h2>
+      <h2 id="fund-h" className="section-title">Key points</h2>
       <Card className="p-4 text-sm">
         <p><span className="font-mono text-2xl tabular-nums" data-testid="keypoint-coverage">{f.coverage == null ? "—" : `${f.coverage}%`}</span> <span className="text-muted">of the key points across the {asked.length} question{asked.length === 1 ? "" : "s"} you were asked.</span></p>
         <p className="mt-1 text-xs text-muted">A point counts only when you said it — each one is backed by a quote that we check against your answers.{f.dropped > 0 ? ` ${f.dropped} claim(s) didn't match your words and were discarded.` : ""} Missed points were added to your revision deck.</p>
@@ -578,7 +578,7 @@ function PairSection({ p }: { p: PairReport }) {
   const total = Math.max(1, p.problems.reduce((a, x) => a + x.minutes, 0));
   return (
     <section aria-labelledby="pair-h" className="space-y-3" data-testid="pair-report">
-      <h2 id="pair-h" className="text-lg font-medium">Time split</h2>
+      <h2 id="pair-h" className="section-title">Time split</h2>
       <Card className="space-y-3 p-4 text-sm">
         <div className="flex h-3 overflow-hidden rounded-full bg-surface-3" aria-hidden>
           {p.problems.map((x, i) => <span key={x.slug} className={i === 0 ? "bg-accent" : "bg-primary"} style={{ width: `${(100 * x.minutes) / total}%` }} />)}
@@ -604,7 +604,7 @@ function PairSection({ p }: { p: PairReport }) {
 function DebugSection({ d }: { d: DebugReport }) {
   return (
     <section aria-labelledby="dbg-h" className="space-y-3" data-testid="debug-report">
-      <h2 id="dbg-h" className="text-lg font-medium">Planted bugs</h2>
+      <h2 id="dbg-h" className="section-title">Planted bugs</h2>
       <Card className="space-y-2 p-4 text-sm">
         <p><span className="font-mono text-2xl tabular-nums" data-testid="debug-fixed">{d.fixed}/{d.bugs.length}</span> <span className="text-muted">fixed · {d.explained}/{d.bugs.length} explained{d.finalTests ? ` · final submission ${d.finalTests.passed}/${d.finalTests.total} tests` : " · no submission"}</span></p>
         <ul className="space-y-2">
@@ -626,7 +626,7 @@ function DebugSection({ d }: { d: DebugReport }) {
 function TwSection({ t }: { t: TwReport }) {
   return (
     <section aria-labelledby="tw-h" className="space-y-3" data-testid="tw-report">
-      <h2 id="tw-h" className="text-lg font-medium">Bug-catching power</h2>
+      <h2 id="tw-h" className="section-title">Bug-catching power</h2>
       <Card className="space-y-2 p-4 text-sm">
         <p><span className="font-mono text-2xl tabular-nums" data-testid="tw-caught">{t.caught}/{t.total}</span> <span className="text-muted">planted bugs caught by your {t.valid} valid test{t.valid === 1 ? "" : "s"}{t.invalid ? ` (${t.invalid} invalid line${t.invalid === 1 ? "" : "s"} ignored)` : ""}.</span></p>
         <ul className="space-y-1">
@@ -642,7 +642,7 @@ function TwSection({ t }: { t: TwReport }) {
 function CopilotSection({ c }: { c: CopilotReport }) {
   return (
     <section aria-labelledby="cp-h" className="space-y-3" data-testid="copilot-report">
-      <h2 id="cp-h" className="text-lg font-medium">Copilot flaws</h2>
+      <h2 id="cp-h" className="section-title">Copilot flaws</h2>
       <Card className="space-y-2 p-4 text-sm">
         <p className="text-muted">{c.questions} question(s) to the copilot · {c.codeAnswers} code answer(s) · {c.flaws.length} contained a planted flaw.</p>
         {c.flaws.length === 0 ? <p className="text-muted">No flawed answer was given this time (the copilot never plants one in its first code answer).</p> : (
@@ -665,7 +665,7 @@ function CopilotSection({ c }: { c: CopilotReport }) {
 function ScorecardSection({ s, audit, fluffCut }: { s: Scorecard; audit: { id: string; name: string; from: number; to: number; reason: string }[]; fluffCut: number }) {
   return (
     <section aria-labelledby="sc-h" className="space-y-3" data-testid="scorecard">
-      <h2 id="sc-h" className="text-lg font-medium">Scorecard</h2>
+      <h2 id="sc-h" className="section-title">Scorecard</h2>
       <div className="grid gap-3 sm:grid-cols-4">
         <Card className="text-sm"><p className="text-xs text-muted">Verdict</p><p className="font-semibold" data-testid="sc-verdict">{s.verdict}</p></Card>
         <Card className="text-sm"><p className="text-xs text-muted">Confidence</p><p className="font-semibold capitalize" data-testid="sc-confidence">{s.confidence}</p><p className="text-[11px] text-muted">{s.confidenceWhy}</p></Card>

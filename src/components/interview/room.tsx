@@ -404,7 +404,7 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
         {ending === "evaluating" && (
           <>
             {reportReady ? <CheckCircle2 className="mx-auto size-8 text-success" aria-hidden /> : <Loader2 className="mx-auto size-8 animate-spin text-accent" aria-hidden />}
-            <h2 className="mt-4 text-lg font-medium">{reportReady ? "Your report is ready" : "Building your report…"}</h2>
+            <h2 className="mt-4 section-title">{reportReady ? "Your report is ready" : "Building your report…"}</h2>
             {summary && (
               <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4 text-left text-sm leading-6" data-testid="spoken-summary">
                 <p className="mb-1 text-xs font-medium text-muted">{p.personaName} — quick feedback</p>
@@ -423,8 +423,8 @@ function RoomCore({ ws, ...p }: RoomProps & { ws?: DsaWorkspace }) {
             {reportReady && <Button className="mt-6" onClick={() => router.push(`/interview/${p.id}/report`)}>View report now</Button>}
           </>
         )}
-        {ending === "abandoned" && (<><h2 className="text-lg font-medium">Interview ended</h2><p className="mt-2 text-sm text-muted">{endMsg}</p><Button className="mt-6" onClick={() => router.push("/interview/new")}>Start a new interview</Button></>)}
-        {ending === "failed" && (<><h2 className="text-lg font-medium">Report not ready</h2><p className="mt-2 text-sm text-muted">{endMsg}</p><Button className="mt-6" onClick={end}><RotateCcw className="size-4" aria-hidden /> Retry report</Button></>)}
+        {ending === "abandoned" && (<><h2 className="section-title">Interview ended</h2><p className="mt-2 text-sm text-muted">{endMsg}</p><Button className="mt-6" onClick={() => router.push("/interview/new")}>Start a new interview</Button></>)}
+        {ending === "failed" && (<><h2 className="section-title">Report not ready</h2><p className="mt-2 text-sm text-muted">{endMsg}</p><Button className="mt-6" onClick={end}><RotateCcw className="size-4" aria-hidden /> Retry report</Button></>)}
       </div>
     );
   }

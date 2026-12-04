@@ -15,7 +15,7 @@ export default async function SystemDesignPage() {
   const studied = new Set((done ?? []).map((d) => d.item_slug));
   const section = (kind: "hld" | "lld", title: string, steps: string[]) => (
     <section aria-labelledby={`${kind}-h`} className="space-y-3">
-      <h2 id={`${kind}-h`} className="text-lg font-medium">{title}</h2>
+      <h2 id={`${kind}-h`} className="section-title">{title}</h2>
       <Card>
         <p className="text-sm font-medium">The framework interviewers expect</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
@@ -38,7 +38,7 @@ export default async function SystemDesignPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">System design lab</h1>
+        <h1 className="page-title">System design lab</h1>
         <p className="text-sm text-muted">Case studies with a reference design you can reveal step by step after trying it yourself — then practise the same case out loud with the architect interviewer.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="lab-tools">

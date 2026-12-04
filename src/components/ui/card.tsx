@@ -28,7 +28,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function EmptyState({ icon: Icon, title, children, action }: { icon?: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-border px-6 py-10 text-center">
-      {Icon && <span className="grid size-10 place-items-center rounded-full bg-accent-soft text-accent"><Icon className="size-5" aria-hidden /></span>}
+      {Icon && <span className="grid size-10 place-items-center rounded-md bg-accent-soft text-accent"><Icon className="size-5" aria-hidden /></span>}
       <p className="font-medium">{title}</p>
       {children && <div className="max-w-md text-sm text-muted">{children}</div>}
       {action}
@@ -40,8 +40,8 @@ export function ProgressBar({ value, max = 100, label, tone = "accent" }: { valu
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   const bar = { accent: "bg-accent", primary: "bg-primary", success: "bg-success" }[tone];
   return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
-      <div className={cn("h-full rounded-full transition-[width] duration-[var(--duration-slow)] ease-[var(--ease-out)]", bar)} style={{ width: `${pct}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="pixel-bar h-2.5 w-full bg-surface-3">
+      <div className={cn("h-full transition-[width] duration-[var(--duration-slow)] ease-[steps(8)]", bar)} style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -52,7 +52,7 @@ export function Stat({ icon: Icon, label, value, hint }: { icon?: LucideIcon; la
       {Icon && <Icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />}
       <div className="min-w-0">
         <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
-        <p className="mt-1 truncate text-lg font-semibold tabular-nums">{value}</p>
+        <p className="counter mt-1 truncate text-2xl">{value}</p>
         {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
     </Card>
@@ -64,7 +64,7 @@ export function PageHeader({ title, description, actions, back }: { title: strin
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {back}
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="page-title mt-1">{title}</h1>
         {description && <p className="mt-1 text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

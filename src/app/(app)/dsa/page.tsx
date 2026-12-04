@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, CircleDot, Circle, BookOpen } from "lucide-react";
-import { Card, Badge } from "@/components/ui/card";
+import { Card, Badge, ProgressBar } from "@/components/ui/card";
 import { requireUser } from "@/lib/supabase/server";
 import { PROBLEMS } from "@/lib/dsa/bank";
 import { PATTERNS } from "@/lib/dsa/patterns";
@@ -38,12 +38,12 @@ export default async function DsaAcademyPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">DSA academy</h1>
+        <h1 className="page-title">DSA academy</h1>
         <p className="text-sm text-muted">{PROBLEMS.length} problems with hidden tests, {PATTERNS.length} pattern guides. Every problem opens as a live-coding round with the interviewer. Solved {solved}/{PROBLEMS.length}. <Link href="/dsa/path" className="text-accent underline">Follow the 12-week path →</Link></p>
       </div>
 
       <section aria-labelledby="patterns-h">
-        <h2 id="patterns-h" className="mb-3 flex items-center gap-2 text-lg font-medium"><BookOpen className="size-4 text-accent" aria-hidden />Patterns</h2>
+        <h2 id="patterns-h" className="mb-3 flex items-center gap-2 section-title"><BookOpen className="size-4 text-accent" aria-hidden />Patterns</h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {PATTERNS.map((p) => {
             const probs = PROBLEMS.filter((x) => x.topics.some((t) => p.topics.includes(t)));
@@ -54,7 +54,7 @@ export default async function DsaAcademyPage({ searchParams }: { searchParams: P
                   <Card className="h-full p-4 transition-colors hover:border-accent/60">
                     <p className="font-medium">{p.title}</p>
                     <p className="mt-1 line-clamp-2 text-xs text-muted">{p.summary}</p>
-                    <div className="mt-3 h-1 rounded-full bg-surface-2" aria-hidden><div className="h-1 rounded-full bg-success" style={{ width: `${probs.length ? (done / probs.length) * 100 : 0}%` }} /></div>
+                    <div className="mt-3"><ProgressBar value={done} max={Math.max(1, probs.length)} label={`${p.title} solved`} tone="success" /></div>
                     <p className="mt-1 text-xs tabular-nums text-muted">{done}/{probs.length} solved</p>
                   </Card>
                 </Link>
@@ -65,7 +65,7 @@ export default async function DsaAcademyPage({ searchParams }: { searchParams: P
       </section>
 
       <section aria-labelledby="problems-h">
-        <h2 id="problems-h" className="mb-3 text-lg font-medium">Problems</h2>
+        <h2 id="problems-h" className="mb-3 section-title">Problems</h2>
         <form className="mb-3 flex flex-wrap items-center gap-2 text-sm" action="/dsa">
           {sp.topic && <input type="hidden" name="topic" value={sp.topic} />}
           {sp.difficulty && <input type="hidden" name="difficulty" value={sp.difficulty} />}

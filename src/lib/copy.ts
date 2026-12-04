@@ -6,7 +6,8 @@ export type Vibe = "genz" | "pro";
 
 const COPY = {
   heroCta: { genz: "Let's cook", pro: "Start preparing" },
-  dashboardGreeting: { genz: "Hey {name} 👋", pro: "Hi {name}" },
+  dashboardGreeting: { genz: "Hey {name}", pro: "Hi {name}" },
+  questLog: { genz: "Quest log", pro: "Today's tasks" },
   noTasks: { genz: "Nothing queued. Finish a mock and we'll line up your next moves.", pro: "No tasks yet. Completing a mock interview adds tasks targeted at the weaknesses it found." },
   noInterviews: { genz: "No interviews yet — your first one is the hardest. Lowkey easy after that.", pro: "No interviews yet." },
   noResumes: { genz: "No resume yet. Drop one in and we'll find what interviewers will grill.", pro: "No resumes uploaded yet." },

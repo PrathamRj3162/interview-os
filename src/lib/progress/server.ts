@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
 import { PROBLEM_BY_SLUG } from "@/lib/dsa/bank";
 import { computeProgress, type InterviewIn, type SubmissionIn, type TaskIn } from "./xp";
 import { computeAchievements, computeBests } from "./achievements";
@@ -35,3 +37,6 @@ export async function loadProgress(supabase: SupabaseClient, now = new Date()) {
   const ctx = { ...activity, progress };
   return { ...activity, progress, achievements: computeAchievements(ctx), bests: computeBests(ctx) };
 }
+
+/** The signed-in user's progress, computed once per request (the shell's player card and the page share it). */
+export const myProgress = cache(async () => loadProgress(await createClient()));

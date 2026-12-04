@@ -24,7 +24,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
     <article className="space-y-4">
       <div>
         <Link href="/fundamentals/learn" className="text-sm text-muted hover:text-text">← Lessons</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{l.title}</h1>
+        <h1 className="mt-1 page-title">{l.title}</h1>
         <p className="mt-1 flex gap-1"><Badge>{SUBJECTS[l.subject as SubjectId]}</Badge>{gate.preview(meta) && <Badge>Preview — not live</Badge>}</p>
       </div>
       <Card className="space-y-3 p-4">
@@ -40,7 +40,7 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
         <Card className="p-4"><h2 className="font-medium">Traps</h2><ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{l.traps.map((x) => <li key={x}>{x}</li>)}</ul></Card>
       </div>
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">Explain it</h2>
+        <h2 className="section-title">Explain it</h2>
         <p className="text-xs text-muted">A key point counts only if your own words cover it — the grader has to quote you, and we check every quote. One AI request per check.</p>
         {l.explain.map((e) => <ExplainIt key={e.id} id={e.id} q={e.q} />)}
       </section>

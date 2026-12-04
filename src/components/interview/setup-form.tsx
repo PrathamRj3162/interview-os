@@ -58,7 +58,7 @@ export function SetupForm({ defaults, resumes, suggestions, mcProblems }: {
       {defaults.projectId && <input type="hidden" name="project_id" value={defaults.projectId} />}
       {defaults.topic && <p className="rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-sm">Focus: <span className="font-medium">{defaults.topic}</span></p>}
       {/* Stepper */}
-      <ol className="flex items-center gap-2 text-sm" aria-label="Setup progress">
+      <ol className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm sm:gap-x-2" aria-label="Setup progress">
         {STEPS.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             <button
@@ -70,7 +70,7 @@ export function SetupForm({ defaults, resumes, suggestions, mcProblems }: {
               </span>
               {s}
             </button>
-            {i < STEPS.length - 1 && <span aria-hidden className="h-px w-6 bg-border" />}
+            {i < STEPS.length - 1 && <span aria-hidden className="hidden h-px w-6 bg-border sm:block" />}
           </li>
         ))}
       </ol>

@@ -21,7 +21,7 @@ export default async function ResumePage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Resume intelligence</h1>
+        <h1 className="page-title">Resume intelligence</h1>
         <p className="mt-1 text-muted">Find out what an interviewer will ask about every line of your resume — and whether you can defend it.</p>
       </div>
       <div className="grid gap-6 lg:grid-cols-5">

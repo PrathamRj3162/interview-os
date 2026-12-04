@@ -23,7 +23,7 @@ export default async function WorkStylePage() {
     <div className="space-y-5">
       <div>
         <Link href="/oa" className="text-sm text-muted hover:text-text">← Online assessments</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Work-style practice</h1>
+        <h1 className="mt-1 page-title">Work-style practice</h1>
         <p className="text-sm text-muted">{WORK_STYLE.length} original scenarios mapped to Amazon&apos;s publicly listed Leadership Principles. They are written for practice and are not items from any real assessment. Pick the response closest to what you would do to see which principle it shows and why.</p>
       </div>
       <div className="grid gap-3 lg:grid-cols-2">{items.map((w, i) => <WorkStyleCard key={w.id} n={i + 1} {...w} />)}</div>

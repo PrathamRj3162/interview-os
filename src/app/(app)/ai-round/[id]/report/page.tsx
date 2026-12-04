@@ -28,7 +28,7 @@ export default async function AiRoundReport({ params }: { params: Promise<{ id: 
     <div className="space-y-6" data-testid="ai-report">
       <div>
         <Link href="/ai-round" className="text-sm text-muted hover:text-text">← AI-assisted round</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{pack.meta.title} — report</h1>
+        <h1 className="mt-1 page-title">{pack.meta.title} — report</h1>
         <p className="text-sm text-muted">{a.mode === "off" ? "AI-OFF" : "AI-ON (hint only)"} · {r.minutesUsed} of {pack.meta.minutes} minutes{r.auto ? " · auto-submitted when time ran out" : ""}{r.official ? "" : " · not graded by the server (the judge was unavailable)"}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-4">
@@ -42,7 +42,7 @@ export default async function AiRoundReport({ params }: { params: Promise<{ id: 
       {r.testsModified.length > 0 && <p role="note" className="text-sm text-warning">You edited {r.testsModified.join(", ")}. The ticket says not to change tests, so the originals (and the test runner) were restored for grading.</p>}
 
       <section aria-labelledby="h-bugs" className="space-y-2">
-        <h2 id="h-bugs" className="text-lg font-medium">The planted regressions</h2>
+        <h2 id="h-bugs" className="section-title">The planted regressions</h2>
         <Card className="p-0"><ul className="divide-y divide-border text-sm">
           {r.bugs.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center gap-2 px-4 py-2" data-testid="ai-bug">
@@ -57,12 +57,12 @@ export default async function AiRoundReport({ params }: { params: Promise<{ id: 
       </section>
 
       <section aria-labelledby="h-proc" className="space-y-2">
-        <h2 id="h-proc" className="text-lg font-medium">Process <span className="font-mono text-base tabular-nums">{r.process.total}/10</span></h2>
+        <h2 id="h-proc" className="section-title">Process <span className="font-mono text-base tabular-nums">{r.process.total}/10</span></h2>
         <Card className="p-0"><ul className="divide-y divide-border text-sm">{r.process.items.map((i) => <li key={i.id} className="flex gap-3 px-4 py-2"><span className="w-10 shrink-0 font-mono tabular-nums">{i.points}/{i.max}</span><span><span className="font-medium">{i.label}</span><span className="block text-xs text-muted">{i.why}</span></span></li>)}</ul></Card>
       </section>
 
       <section aria-labelledby="h-ai" className="space-y-2">
-        <h2 id="h-ai" className="text-lg font-medium">How you used the assistant</h2>
+        <h2 id="h-ai" className="section-title">How you used the assistant</h2>
         {a.mode === "off" ? <p className="text-sm text-muted">AI-OFF round: no assistant.</p> : ai.length === 0 ? <p className="text-sm text-muted">You didn&apos;t use the assistant.</p> : (
           <Card className="space-y-2 text-sm">
             <p className="text-muted">{r.assistant.messages} question(s){r.assistant.blocked ? ` · ${r.assistant.blocked} code answer(s) blocked by HINT-ONLY` : ""}{r.assistant.unavailableFromMin != null ? ` · assistant unavailable from ${r.assistant.unavailableFromMin} min` : ""}</p>

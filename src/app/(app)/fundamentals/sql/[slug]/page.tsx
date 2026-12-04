@@ -28,7 +28,7 @@ export default async function SqlQuestionPage({ params }: { params: Promise<{ sl
     <article className="space-y-4">
       <div>
         <Link href="/fundamentals/sql" className="text-sm text-muted hover:text-text">← SQL lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{q.title}</h1>
+        <h1 className="mt-1 page-title">{q.title}</h1>
         <p className="mt-1 flex flex-wrap gap-1"><Badge>{q.level}</Badge><Badge>{schema.title}</Badge>{q.topics.map((t) => <Badge key={t}>{t}</Badge>)}{gate.preview(meta) && <Badge>Preview — not live</Badge>}</p>
         <p className="mt-3">{q.prompt}</p>
         {q.ordered && <p className="mt-1 text-xs text-muted">Row order matters for this one.</p>}

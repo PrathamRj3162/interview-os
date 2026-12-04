@@ -8,7 +8,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
+        <h1 className="page-title">Reset your password</h1>
         <p className="mt-1 text-sm text-muted">We&apos;ll email you a link to choose a new one.</p>
       </div>
       <AuthForm

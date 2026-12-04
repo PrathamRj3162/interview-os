@@ -14,7 +14,7 @@ export default async function ProjectsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Project deep-dive</h1>
+        <h1 className="page-title">Project deep-dive</h1>
         <p className="text-sm text-muted">Interviewers spend a lot of time on your projects. Add them (projects from your resume appear automatically), link a public GitHub repo to get questions grounded in the actual code, then practise defending it with Rohan, the skeptical evaluator.</p>
       </div>
       <Card><h2 className="mb-3 font-medium">Add a project</h2><AddProjectForm /></Card>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 — 2026-12-04 · Retro game redesign
+- **New look on every page:** pixel titles and counters (Jersey 15), notched pixel corners, hard shadows and segmented progress bars. Body text, code, forms, interview rooms and reports stay plain and readable. Browsers without `corner-shape` show small rounded corners instead.
+- **Player card** in the sidebar and mobile menu: rank badge, level, XP bar and streak, from the same numbers as the Progress page. It loads on its own, so it never delays a page or a save.
+- **Navigation** is grouped into Train, Rounds, Loadout and Player.
+- **Dashboard** leads with your rank and next step, then the quest log ("Today's tasks" in Professional mode) and readiness bars.
+- **Landing page:** new pixel skyline, rank ladder, and a feature list that matches what's live (DSA, system design and fundamentals were still marked "Soon").
+- New pixel rank badges, achievement icons and 404 page. List pages use quiet buttons, so one main action stands out.
+- Fixed: the score-trend bars on Mock interviews were invisible; Progress and interview setup scrolled sideways on phones.
+
 ## 0.20.1 — 2026-12-04 · Three AI-assisted challenges modelled on real Amazon OA reports
 - **New challenges** (now 6, two per stack), each modelled on repos candidates reported from Amazon's AI-assisted OA. Research and sources are in `docs/AI-ROUND-REAL-TASKS.md`.
   - **moviedb-node** (MovieDB star follows and notifications): a 15-file layered Node app. The launch path doesn't notify; the unread count covers every user; duplicate notifications; a 403 created but never thrown; a route missing its leading slash; unfollow never saved; follow twice duplicates (README-only). 7 visible and 49 hidden tests.

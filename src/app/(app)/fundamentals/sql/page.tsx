@@ -19,7 +19,7 @@ export default async function SqlLabIndex() {
     <div className="space-y-6">
       <div>
         <Link href="/fundamentals" className="text-sm text-muted hover:text-text">← CS fundamentals</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">SQL lab</h1>
+        <h1 className="mt-1 page-title">SQL lab</h1>
         <p className="text-sm text-muted">Write real queries against small seeded databases running in your browser (Postgres via PGlite). Any query that returns the right rows passes. {solved.size}/{visible.length} solved.</p>
       </div>
       {visible.length === 0 && <Card><p className="text-sm text-muted">SQL questions are being reviewed and will appear here soon.</p></Card>}
@@ -27,7 +27,7 @@ export default async function SqlLabIndex() {
         const qs = visible.filter((q) => q.schema === s.slug);
         return qs.length > 0 && (
           <section key={s.slug} className="space-y-2">
-            <h2 className="text-lg font-medium">{s.title}</h2>
+            <h2 className="section-title">{s.title}</h2>
             <p className="text-xs text-muted">{s.description}</p>
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {qs.map((q) => (

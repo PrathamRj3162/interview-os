@@ -45,6 +45,7 @@ Routes: `GET /api/health` → `{ ok, database, ai: [providerIds], region }`; `?d
 | `POST /api/interview/:id/summary` | — | 3-sentence spoken feedback right after ending (live AI budget). |
 | `POST /api/interview/:id/complete` | — | Idempotent report generation (status lock, service role). With `Accept: text/event-stream` it streams `stage` events then `done`. Falls back to a chunked evaluation if the one-shot call fails. DSA facts, metrics, verdict and paste flags are computed in code. |
 | `POST /api/voice/stt` | multipart `audio` (≤4 MB) | Whisper via Groq, only when `GROQ_API_KEY` is set (503 otherwise); counts toward the daily AI limit. |
+| `GET /api/player` | — | Rank, level, XP and streak for the player card. |
 | `GET /api/notifications` · `POST` | — | Derived in-app notifications with unread state; POST marks all read. |
 
 | `/api/interview/[id]/switch` | POST | Two-problem round: move on to problem 2 (server-timed, once). |

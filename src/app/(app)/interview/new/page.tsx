@@ -41,7 +41,7 @@ export default async function NewInterviewPage({ searchParams }: { searchParams:
     <div className="space-y-6">
       <div>
         <Link href="/interview" className="text-sm text-muted hover:text-text">← Interviews</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Set up a mock interview</h1>
+        <h1 className="mt-1 page-title">Set up a mock interview</h1>
       </div>
       {aiStatus().length === 0 ? (
         <Card className="text-sm text-muted">Mock interviews need an AI provider, and none is configured on this server right now.</Card>

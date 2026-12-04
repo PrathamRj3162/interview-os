@@ -22,7 +22,7 @@ export default async function QuizPage({ params }: { params: Promise<{ topic: st
     <form action={gradeQuiz} className="space-y-6">
       <div>
         <Link href={`/fundamentals/${topic}`} className="text-sm text-muted hover:text-text">← {t.name}</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t.name} quiz</h1>
+        <h1 className="mt-1 page-title">{t.name} quiz</h1>
         <p className="text-sm text-muted">{picked.length} questions. Unanswered questions count as wrong. Misses become revision cards.</p>
       </div>
       <input type="hidden" name="topic" value={topic} />

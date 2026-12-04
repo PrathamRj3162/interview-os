@@ -21,7 +21,7 @@ export default async function PredictPage({ searchParams }: { searchParams: Prom
     <div className="space-y-5">
       <div>
         <Link href="/fundamentals" className="text-sm text-muted hover:text-text">← CS fundamentals</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Predict the output</h1>
+        <h1 className="mt-1 page-title">Predict the output</h1>
         <p className="text-sm text-muted">Read the code, write exactly what it prints. Every expected output was checked by running the code.</p>
         <div className="mt-3 flex flex-wrap gap-2 text-sm">{LANGS.map(([k, l]) => <Link key={k} href={`/fundamentals/predict?lang=${k}`} className={k === lang ? "font-medium text-accent" : "text-muted hover:text-text"}>{l}</Link>)}</div>
       </div>

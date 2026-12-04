@@ -5,6 +5,7 @@ import { Logo } from "@/components/logo";
 import { NavLinks } from "@/components/shell/nav-links";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { NotificationBell } from "@/components/shell/bell";
+import { PlayerCard } from "@/components/shell/player-card";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/profile-data";
 
@@ -16,16 +17,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const name = profile.full_name || user.email || "Account";
   return (
-    <div className="flex min-h-dvh">
-      <aside data-app-chrome className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-surface/60 p-4 lg:flex">
-        <div className="mb-6 flex items-center justify-between px-2"><Logo href="/dashboard" /><NotificationBell /></div>
-        <nav aria-label="Main" className="flex-1 overflow-y-auto"><NavLinks /></nav>
-        <div className="border-t border-border pt-3">
-          <p className="truncate px-3 text-sm font-medium">{name}</p>
-          <p className="truncate px-3 text-xs text-muted">{user.email}</p>
+    <div className="lcd flex min-h-dvh">
+      <aside data-app-chrome className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-surface p-4 lg:flex">
+        <div className="mb-4 flex items-center justify-between px-2"><Logo href="/dashboard" /><NotificationBell /></div>
+        <div className="mb-4"><PlayerCard /></div>
+        <nav aria-label="Main" className="-mx-1 flex-1 overflow-y-auto px-1 pb-2"><NavLinks /></nav>
+        <div className="flex items-center gap-1 border-t border-border pt-3">
+          <div className="min-w-0 flex-1 px-2">
+            <p className="truncate text-sm font-medium">{name}</p>
+            <p className="truncate text-xs text-muted">{user.email}</p>
+          </div>
           <form action={signOut}>
-            <button type="submit" className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-text">
-              <LogOut className="size-4" aria-hidden /> Sign out
+            <button type="submit" title="Sign out" aria-label="Sign out" className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text">
+              <LogOut className="size-4" aria-hidden />
             </button>
           </form>
         </div>

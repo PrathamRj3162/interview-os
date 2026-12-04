@@ -27,7 +27,7 @@ export default async function LoopPage({ params }: { params: Promise<{ id: strin
     <div className="space-y-6" data-testid="loop-page">
       <div>
         <Link href="/loops" className="text-sm text-muted hover:text-text">← Loop simulator</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{loop.company}-style loop</h1>
+        <h1 className="mt-1 page-title">{loop.company}-style loop</h1>
         <p className="text-sm text-muted">{loop.elimination ? "Elimination on: a round below its bar ends the loop." : "Practice mode: every round runs; the debrief still says where you would have stopped."} Style practice, not a real loop.</p>
       </div>
 

@@ -17,7 +17,7 @@ export default async function LldLabPage() {
     <div className="space-y-6">
       <div>
         <Link href="/system-design" className="text-sm text-muted hover:text-text">← System design lab</Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">LLD lab</h1>
+        <h1 className="mt-1 page-title">LLD lab</h1>
         <p className="text-sm text-muted">SOLID with before-and-after Java, ten patterns with when an interviewer expects them, and the concurrency you&apos;ll be asked about in booking-style problems.</p>
       </div>
       {visible.length === 0 && <Card><p className="text-sm text-muted">The LLD lessons are being reviewed and will appear here soon.</p></Card>}
@@ -25,7 +25,7 @@ export default async function LldLabPage() {
         const items = visible.filter((l) => l.group === g);
         return items.length > 0 && (
           <section key={g} className="space-y-2">
-            <h2 className="text-lg font-medium">{title}</h2>
+            <h2 className="section-title">{title}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((l) => (
                 <li key={l.slug}><Link href={`/system-design/lld/${l.slug}`} className="block h-full rounded-[var(--radius-lg)]"><Card className="h-full p-4 transition-colors hover:border-accent/60">
