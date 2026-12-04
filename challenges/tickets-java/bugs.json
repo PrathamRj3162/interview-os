@@ -1,0 +1,58 @@
+[
+ {
+  "id": "ticket-not-saved",
+  "file": "src/TicketService.java",
+  "old": "        Ticket t = new Ticket(repo.nextId(), u.id(), subject);\n        return repo.save(t);",
+  "new": "        Ticket t = new Ticket(repo.nextId(), u.id(), subject);\n        return t;",
+  "symptom": "New tickets disappear right after they are created",
+  "inTicket": true
+ },
+ {
+  "id": "reply-on-copy",
+  "file": "src/TicketService.java",
+  "old": "        t.replies.add(r);",
+  "new": "        new java.util.ArrayList<>(t.replies).add(r);",
+  "symptom": "Replies say success but never show up on the ticket",
+  "inTicket": true
+ },
+ {
+  "id": "customer-sees-all",
+  "file": "src/TicketService.java",
+  "old": "            .filter(t -> isStaff(u) || t.ownerId.equals(u.id()))\n",
+  "new": "",
+  "symptom": "Security: customers can see other customers' tickets in their list",
+  "inTicket": true
+ },
+ {
+  "id": "role-string-identity",
+  "file": "src/TicketService.java",
+  "old": "static boolean isStaff(User u) { return \"AGENT\".equals(u.role()) || isAdmin(u); }",
+  "new": "static boolean isStaff(User u) { return u.role() == \"AGENT\" || isAdmin(u); }",
+  "symptom": "Agents get 'not found' on customer tickets",
+  "inTicket": true
+ },
+ {
+  "id": "reply-null-check",
+  "file": "src/TicketController.java",
+  "old": "            String message = text(body, \"message\", 2000);",
+  "new": "            String message = ((String) body.get(\"message\")).strip();",
+  "symptom": "Sending an empty reply crashes the server",
+  "inTicket": true
+ },
+ {
+  "id": "closed-not-final",
+  "file": "src/TicketService.java",
+  "old": "        if (from.equals(\"CLOSED\")) throw new ApiException(409, \"a closed ticket cannot change\");\n",
+  "new": "",
+  "symptom": "Closed tickets can still be changed (audit log full of \"closed\" events)",
+  "inTicket": true
+ },
+ {
+  "id": "customer-status-rule",
+  "file": "src/TicketService.java",
+  "old": "        if (!isStaff(u) && !to.equals(\"CLOSED\")) throw new ApiException(403, \"customers can only close their own tickets\");\n",
+  "new": "",
+  "symptom": "(not reported)",
+  "inTicket": false
+ }
+]

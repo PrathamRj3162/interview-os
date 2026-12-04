@@ -1,0 +1,144 @@
+{
+ "bugs": {
+  "account-enumeration": {
+   "hidden": [
+    "hidden::test_request_response_is_identical_for_known_and_unknown"
+   ],
+   "inTicket": false,
+   "symptom": "(not reported)",
+   "visible": [
+    "visible::test_unknown_email_gets_the_same_answer"
+   ]
+  },
+  "attempts-not-counted": {
+   "hidden": [
+    "hidden::test_sixth_attempt_is_429_even_with_wrong_code_and_lock_survives_time"
+   ],
+   "inTicket": true,
+   "symptom": "Security: codes can be brute-forced",
+   "visible": [
+    "visible::test_five_wrong_codes_lock_the_code"
+   ]
+  },
+  "code-never-issued": {
+   "hidden": [
+    "hidden::test_request_normalises_email"
+   ],
+   "inTicket": true,
+   "symptom": "Users never receive a reset code",
+   "visible": [
+    "visible::test_requesting_a_reset_emails_a_code_that_works"
+   ]
+  },
+  "code-reusable": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Security: a leaked code can be used again",
+   "visible": [
+    "visible::test_a_code_works_only_once"
+   ]
+  },
+  "email-case-confirm": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Users who type their email with capitals can't finish the reset",
+   "visible": [
+    "visible::test_email_case_does_not_matter_when_confirming"
+   ]
+  },
+  "expiry-units": {
+   "hidden": [
+    "hidden::test_30_point_001_seconds_is_expired",
+    "hidden::test_expired_code_does_not_change_the_password"
+   ],
+   "inTicket": true,
+   "symptom": "Codes from yesterday still work",
+   "visible": [
+    "visible::test_code_expires_after_30_seconds"
+   ]
+  },
+  "password-not-saved": {
+   "hidden": [
+    "hidden::test_old_password_stops_working_and_new_one_works_with_any_email_case"
+   ],
+   "inTicket": true,
+   "symptom": "Reset says success but the new password doesn't work",
+   "visible": [
+    "visible::test_new_password_is_saved"
+   ]
+  }
+ },
+ "tests": {
+  "hidden": [
+   "hidden::test_30_point_001_seconds_is_expired",
+   "hidden::test_code_edges_are_six_digits[0]",
+   "hidden::test_code_edges_are_six_digits[7]",
+   "hidden::test_code_edges_are_six_digits[999999]",
+   "hidden::test_codes_keep_leading_zeros",
+   "hidden::test_confirm_non_json_is_400",
+   "hidden::test_confirm_with_missing_fields_is_400[payload0]",
+   "hidden::test_confirm_with_missing_fields_is_400[payload1]",
+   "hidden::test_confirm_with_missing_fields_is_400[payload2]",
+   "hidden::test_confirm_with_missing_fields_is_400[payload3]",
+   "hidden::test_errors_never_echo_the_real_code",
+   "hidden::test_exactly_30_seconds_is_still_valid",
+   "hidden::test_expired_code_does_not_change_the_password",
+   "hidden::test_four_wrong_then_right_still_works",
+   "hidden::test_invalid_password_does_not_use_up_an_attempt_or_the_code",
+   "hidden::test_login_bad_input_is_400_or_401_never_500[None]",
+   "hidden::test_login_bad_input_is_400_or_401_never_500[payload1]",
+   "hidden::test_login_bad_input_is_400_or_401_never_500[payload2]",
+   "hidden::test_login_bad_input_is_400_or_401_never_500[payload3]",
+   "hidden::test_login_unknown_email_and_wrong_password_look_the_same",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[12 3456]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[1234567]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[123456]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[12345]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[12345a]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[None]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[\\u0661\\u0662\\u0663\\u0664\\u0665\\u0666]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[\\uff11\\uff12\\uff13\\uff14\\uff15\\uff16]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[abcdef]",
+   "hidden::test_malformed_codes_are_400_and_do_not_count[code10]",
+   "hidden::test_new_request_replaces_old_code_and_resets_attempts",
+   "hidden::test_new_request_restarts_the_30_second_window",
+   "hidden::test_no_state_leaks_between_tests_part1",
+   "hidden::test_no_state_leaks_between_tests_part2",
+   "hidden::test_old_password_stops_working_and_new_one_works_with_any_email_case",
+   "hidden::test_one_users_code_cannot_reset_another",
+   "hidden::test_password_policy_counts_bytes[1234567-False]",
+   "hidden::test_password_policy_counts_bytes[12345678-False]",
+   "hidden::test_password_policy_counts_bytes[12345678-True]",
+   "hidden::test_password_policy_counts_bytes[None-False]",
+   "hidden::test_password_policy_counts_bytes[\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600-True]",
+   "hidden::test_password_policy_counts_bytes[\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600-False]",
+   "hidden::test_password_policy_counts_bytes[\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e-True]",
+   "hidden::test_password_policy_counts_bytes[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-True]",
+   "hidden::test_password_policy_counts_bytes[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-False]",
+   "hidden::test_request_normalises_email",
+   "hidden::test_request_response_is_identical_for_known_and_unknown",
+   "hidden::test_request_validation_is_400_not_500[None]",
+   "hidden::test_request_validation_is_400_not_500[payload2]",
+   "hidden::test_request_validation_is_400_not_500[payload3]",
+   "hidden::test_request_validation_is_400_not_500[payload4]",
+   "hidden::test_request_validation_is_400_not_500[payload5]",
+   "hidden::test_request_validation_is_400_not_500[payload6]",
+   "hidden::test_request_validation_is_400_not_500[payload7]",
+   "hidden::test_request_validation_is_400_not_500[x]",
+   "hidden::test_resetting_one_user_leaves_the_other_alone",
+   "hidden::test_sixth_attempt_is_429_even_with_wrong_code_and_lock_survives_time",
+   "hidden::test_surrounding_whitespace_in_code_is_ignored",
+   "hidden::test_unknown_email_confirm_looks_like_a_wrong_code"
+  ],
+  "visible": [
+   "visible::test_a_code_works_only_once",
+   "visible::test_code_expires_after_30_seconds",
+   "visible::test_email_case_does_not_matter_when_confirming",
+   "visible::test_five_wrong_codes_lock_the_code",
+   "visible::test_new_password_is_saved",
+   "visible::test_requesting_a_reset_emails_a_code_that_works",
+   "visible::test_unknown_email_gets_the_same_answer"
+  ]
+ }
+}

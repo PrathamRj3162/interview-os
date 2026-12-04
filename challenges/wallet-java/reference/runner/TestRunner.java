@@ -12,7 +12,7 @@ public class TestRunner {
         for (String[] kc : new String[][]{{"visible", "VisibleTests"}, {"hidden", "HiddenTests"}}) {
             Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }
             Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));
-            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {
+            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && Modifier.isPublic(m.getModifiers()) && !m.isSynthetic() && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {
                 String id = kc[0] + "::" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);
             }
         }

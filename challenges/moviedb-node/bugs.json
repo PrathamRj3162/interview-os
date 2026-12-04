@@ -1,0 +1,58 @@
+[
+ {
+  "id": "launch-no-notify",
+  "file": "src/controllers/adminMovieController.js",
+  "old": "      const saved = movies.update({ ...movie, status: \"launched\" });\n      notifier.notifyFollowers(saved, \"launched\");\n",
+  "new": "      const saved = movies.update({ ...movie, status: \"launched\" });\n",
+  "symptom": "Followers hear about new movies but not when they launch",
+  "inTicket": true
+ },
+ {
+  "id": "unread-all-users",
+  "file": "src/repositories/notificationRepository.js",
+  "old": "countUnread(userId) { return db.notifications.filter((n) => n.userId === userId && !n.read).length; }",
+  "new": "countUnread(userId) { return db.notifications.filter((n) => !n.read).length; }",
+  "symptom": "The unread badge shows a huge number for everyone",
+  "inTicket": true
+ },
+ {
+  "id": "duplicate-notifications",
+  "file": "src/services/notificationService.js",
+  "old": "const recipients = [...new Set(follows.followersOfAny(movie.starIds))];",
+  "new": "const recipients = follows.followersOfAny(movie.starIds);",
+  "symptom": "Some users get the same notification two or three times",
+  "inTicket": true
+ },
+ {
+  "id": "admin-check-no-throw",
+  "file": "src/middleware/auth.js",
+  "old": "if (user.role !== \"admin\") throw new HttpError(403, \"admins only\");",
+  "new": "if (user.role !== \"admin\") new HttpError(403, \"admins only\");",
+  "symptom": "Security: a normal user managed to add a movie",
+  "inTicket": true
+ },
+ {
+  "id": "route-missing-slash",
+  "file": "src/routes.js",
+  "old": "router.post(\"/me/notifications/:id/read\"",
+  "new": "router.post(\"me/notifications/:id/read\"",
+  "symptom": "Marking a notification as read always says not found",
+  "inTicket": true
+ },
+ {
+  "id": "unfollow-not-saved",
+  "file": "src/repositories/followRepository.js",
+  "old": "remove(userId, starId) { db.follows = db.follows.filter(",
+  "new": "remove(userId, starId) { db.follows.filter(",
+  "symptom": "Users still get notifications after unfollowing",
+  "inTicket": true
+ },
+ {
+  "id": "follow-twice-duplicates",
+  "file": "src/controllers/followController.js",
+  "old": "      if (follows.exists(user.id, s.id)) return { status: 200, body: { following: true } };\n",
+  "new": "",
+  "symptom": "(not reported)",
+  "inTicket": false
+ }
+]

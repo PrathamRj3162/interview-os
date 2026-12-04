@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.1 — 2026-12-04 · Three AI-assisted challenges modelled on real Amazon OA reports
+- **New challenges** (now 6, two per stack), each modelled on repos candidates reported from Amazon's AI-assisted OA. Research and sources are in `docs/AI-ROUND-REAL-TASKS.md`.
+  - **moviedb-node** (MovieDB star follows and notifications): a 15-file layered Node app. The launch path doesn't notify; the unread count covers every user; duplicate notifications; a 403 created but never thrown; a route missing its leading slash; unfollow never saved; follow twice duplicates (README-only). 7 visible and 49 hidden tests.
+  - **password-reset-flask** (password reset): no code issued; expiry in ms vs s; password saved on a copy; email case on confirm; code reusable; attempts not counted; account enumeration (README-only). 7 visible and 60 hidden tests, including leading-zero codes, exact 30 s boundary, non-ASCII digits and byte-length passwords.
+  - **tickets-java** (support desk with roles): ticket never saved; reply added to a copy; customers see all tickets; `role == "AGENT"`; missing null check (500); CLOSED not final; customer status rule (README-only). 7 visible and 34 hidden tests, including 200-thread replies and creates.
+- **Java test runner** (both Java packs): only public, non-synthetic methods run as tests. A lambda that captured only the test fixture was being run as a test.
+- All 6 challenges pass `verify_pack.py`; `pack_map.py --check` and `build-packs.mjs --check` are clean.
+
 ## 0.20.0 — 2026-12-03 · Time limits everywhere, 20 more OA presets
 - **Timed rounds now end on time, everywhere.**
   - **Online assessments:** the hub showed an attempt as "in progress, timer keeps running" long after every section had run out, because sections were only auto-submitted when the attempt itself was reopened. The hub (and the loop page, for OA rounds in a loop) now auto-submits expired sections first, shows when a running test will auto-submit, and has **End now** to submit every remaining section at once.

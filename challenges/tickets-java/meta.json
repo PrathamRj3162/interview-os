@@ -1,0 +1,2 @@
+{ "slug": "tickets-java", "title": "Support desk: tickets, replies & roles", "stack": "java", "minutes": 60, "run": ["sh", "run.sh"],
+  "judge0": { "language": "Java (OpenJDK 17+)", "bundle": "merge all classes into one Main.java (non-public classes) + runner main" } }

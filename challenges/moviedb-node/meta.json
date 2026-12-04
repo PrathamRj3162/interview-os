@@ -1,0 +1,2 @@
+{ "slug": "moviedb-node", "title": "MovieDB: star follows & notifications", "stack": "node", "minutes": 60, "run": ["node", "run_tests.js"],
+  "judge0": { "language": "JavaScript (Node.js 18+)", "bundle": "module map over src/**/*.js; require() shimmed" } }

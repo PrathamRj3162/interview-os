@@ -1,0 +1,1 @@
+{ "slug": "password-reset-flask", "title": "Password reset: codes, expiry & persistence", "stack": "python-flask", "minutes": 60, "run": ["python3", "run_tests.py"] }

@@ -1,0 +1,145 @@
+{
+ "bugs": {
+  "admin-check-no-throw": {
+   "hidden": [
+    "hidden::roles: 403 does not create the movie or any notification",
+    "hidden::roles: a regular user cannot launch either, and the movie stays announced"
+   ],
+   "inTicket": true,
+   "symptom": "Security: a normal user managed to add a movie",
+   "visible": [
+    "visible::a regular user cannot add a movie"
+   ]
+  },
+  "duplicate-notifications": {
+   "hidden": [
+    "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+    "hidden::launch: followers of any star get exactly one 'launched' each"
+   ],
+   "inTicket": true,
+   "symptom": "Some users get the same notification two or three times",
+   "visible": [
+    "visible::following two stars of one movie gives one notification"
+   ]
+  },
+  "follow-twice-duplicates": {
+   "hidden": [
+    "hidden::follow: second follow is 200 and does not duplicate"
+   ],
+   "inTicket": false,
+   "symptom": "(not reported)",
+   "visible": [
+    "visible::following the same star twice is a no-op"
+   ]
+  },
+  "launch-no-notify": {
+   "hidden": [
+    "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+    "hidden::launch: followers of any star get exactly one 'launched' each",
+    "hidden::launch: someone who follows only after the announcement still gets the launch",
+    "hidden::launch: twice is 409 and does not notify again"
+   ],
+   "inTicket": true,
+   "symptom": "Followers hear about new movies but not when they launch",
+   "visible": [
+    "visible::launching a movie notifies followers of its stars"
+   ]
+  },
+  "route-missing-slash": {
+   "hidden": [
+    "hidden::auth: post /me/notifications/1/read without a valid user is 401",
+    "hidden::mark read only affects that one notification",
+    "hidden::mark read: unknown/malformed id is 404; marking twice stays read",
+    "hidden::unread count after reading everything is 0 even with other users unread"
+   ],
+   "inTicket": true,
+   "symptom": "Marking a notification as read always says not found",
+   "visible": [
+    "visible::marking a notification as read works"
+   ]
+  },
+  "unfollow-not-saved": {
+   "hidden": [
+    "hidden::unfollow one star keeps the others"
+   ],
+   "inTicket": true,
+   "symptom": "Users still get notifications after unfollowing",
+   "visible": [
+    "visible::after unfollowing, new movies don't notify"
+   ]
+  },
+  "unread-all-users": {
+   "hidden": [
+    "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+    "hidden::unread count after reading everything is 0 even with other users unread"
+   ],
+   "inTicket": true,
+   "symptom": "The unread badge shows a huge number for everyone",
+   "visible": [
+    "visible::unread count only counts my notifications"
+   ]
+  }
+ },
+ "tests": {
+  "hidden": [
+   "hidden::add movie: 201-char title is 400",
+   "hidden::add movie: 51 stars is 400",
+   "hidden::add movie: array is 400",
+   "hidden::add movie: blank title is 400",
+   "hidden::add movie: client cannot set id, status or createdAt",
+   "hidden::add movie: empty stars is 400",
+   "hidden::add movie: missing title is 400",
+   "hidden::add movie: no body is 400",
+   "hidden::add movie: no stars is 400",
+   "hidden::add movie: null star is 400",
+   "hidden::add movie: numeric star is 400",
+   "hidden::add movie: numeric title is 400",
+   "hidden::add movie: stars not array is 400",
+   "hidden::add movie: string is 400",
+   "hidden::add movie: title whitespace collapsed, duplicate star ids collapsed",
+   "hidden::add movie: unknown star is 400",
+   "hidden::admin who follows a star is notified like anyone else",
+   "hidden::auth: del /stars/s1/follow without a valid user is 401",
+   "hidden::auth: get /me/follows without a valid user is 401",
+   "hidden::auth: get /me/notifications without a valid user is 401",
+   "hidden::auth: get /me/notifications/unread-count without a valid user is 401",
+   "hidden::auth: post /admin/movies without a valid user is 401",
+   "hidden::auth: post /admin/movies/1/launch without a valid user is 401",
+   "hidden::auth: post /me/notifications/1/read without a valid user is 401",
+   "hidden::auth: post /stars/s1/follow without a valid user is 401",
+   "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+   "hidden::cannot mark someone else's notification as read (404, stays unread)",
+   "hidden::follow: second follow is 200 and does not duplicate",
+   "hidden::follow: unknown star is 404 on follow and unfollow",
+   "hidden::launch: followers of any star get exactly one 'launched' each",
+   "hidden::launch: someone who follows only after the announcement still gets the launch",
+   "hidden::launch: twice is 409 and does not notify again",
+   "hidden::launch: unknown or malformed id is 404",
+   "hidden::mark read only affects that one notification",
+   "hidden::mark read: unknown/malformed id is 404; marking twice stays read",
+   "hidden::movies whose stars nobody follows notify nobody",
+   "hidden::notifications are newest first",
+   "hidden::notifications reference the right movie",
+   "hidden::notifications with the same timestamp are ordered by id, newest first",
+   "hidden::re-follow after unfollow works",
+   "hidden::roles: 403 does not create the movie or any notification",
+   "hidden::roles: a regular user cannot launch either, and the movie stays announced",
+   "hidden::roles: header name is case-insensitive and the id is trimmed",
+   "hidden::two apps never share state",
+   "hidden::unfollow one star keeps the others",
+   "hidden::unfollow: when not following is still 204, and other users' follows are untouched",
+   "hidden::unknown route is 404, wrong method is 404, never 500",
+   "hidden::unread count after reading everything is 0 even with other users unread",
+   "hidden::users never see each other's notifications"
+  ],
+  "visible": [
+   "visible::a regular user cannot add a movie",
+   "visible::after unfollowing, new movies don't notify",
+   "visible::following the same star twice is a no-op",
+   "visible::following two stars of one movie gives one notification",
+   "visible::launching a movie notifies followers of its stars",
+   "visible::marking a notification as read works",
+   "visible::unread count only counts my notifications"
+  ]
+ }
+}

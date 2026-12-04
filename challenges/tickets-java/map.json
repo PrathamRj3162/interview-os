@@ -1,0 +1,125 @@
+{
+ "bugs": {
+  "closed-not-final": {
+   "hidden": [
+    "hidden::closedIsTerminalForEveryone"
+   ],
+   "inTicket": true,
+   "symptom": "Closed tickets can still be changed (audit log full of \"closed\" events)",
+   "visible": [
+    "visible::closedTicketIsFinal"
+   ]
+  },
+  "customer-sees-all": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "Security: customers can see other customers' tickets in their list",
+   "visible": [
+    "visible::customerListsOnlyOwnTickets"
+   ]
+  },
+  "customer-status-rule": {
+   "hidden": [
+    "hidden::customerCannotMoveToAnyOtherStatus"
+   ],
+   "inTicket": false,
+   "symptom": "(not reported)",
+   "visible": [
+    "visible::customerCannotResolveOwnTicket"
+   ]
+  },
+  "reply-null-check": {
+   "hidden": [
+    "hidden::replyValidation"
+   ],
+   "inTicket": true,
+   "symptom": "Sending an empty reply crashes the server",
+   "visible": [
+    "visible::replyWithoutMessageIs400"
+   ]
+  },
+  "reply-on-copy": {
+   "hidden": [
+    "hidden::concurrentRepliesAreAllKept",
+    "hidden::returnedTicketCannotBeMutatedFromOutside",
+    "hidden::staffCanReplyAndAuthorIsRecorded"
+   ],
+   "inTicket": true,
+   "symptom": "Replies say success but never show up on the ticket",
+   "visible": [
+    "visible::replyIsSavedOnTheTicket"
+   ]
+  },
+  "role-string-identity": {
+   "hidden": [
+    "hidden::allStaffSeeEverything",
+    "hidden::cannotReplyToClosedTicket",
+    "hidden::closedIsTerminalForEveryone",
+    "hidden::concurrentRepliesAreAllKept",
+    "hidden::fullStaffLifecycle",
+    "hidden::illegalTransitionsAre409AndChangeNothing",
+    "hidden::listFilterAndValidation",
+    "hidden::staffCanReplyAndAuthorIsRecorded"
+   ],
+   "inTicket": true,
+   "symptom": "Agents get 'not found' on customer tickets",
+   "visible": [
+    "visible::agentCanOpenAnyTicket"
+   ]
+  },
+  "ticket-not-saved": {
+   "hidden": [],
+   "inTicket": true,
+   "symptom": "New tickets disappear right after they are created",
+   "visible": [
+    "visible::createdTicketCanBeFetched"
+   ]
+  }
+ },
+ "tests": {
+  "hidden": [
+   "hidden::adminAssignsAgents",
+   "hidden::allStaffSeeEverything",
+   "hidden::assignUnknownTicketIs404AndClosedIs409",
+   "hidden::assigneeMustBeAnAgent",
+   "hidden::cannotReplyToClosedTicket",
+   "hidden::closedIsTerminalForEveryone",
+   "hidden::concurrentCreatesGetUniqueIds",
+   "hidden::concurrentRepliesAreAllKept",
+   "hidden::createTrimsAndDefaults",
+   "hidden::createValidation",
+   "hidden::customerCannotMoveToAnyOtherStatus",
+   "hidden::customerCannotSeeOthersTicket",
+   "hidden::customerMayCloseOwnFromAnyOpenState",
+   "hidden::emptyListIsEmptyArrayNot404",
+   "hidden::errorBodiesNeverLeakExceptions",
+   "hidden::exactly120CharsIsAllowed",
+   "hidden::fullStaffLifecycle",
+   "hidden::idsIncreaseAndAreNeverReused",
+   "hidden::illegalTransitionsAre409AndChangeNothing",
+   "hidden::listFilterAndValidation",
+   "hidden::listIsOrderedById",
+   "hidden::malformedIdsAre404",
+   "hidden::notVisibleAndMissingLookTheSame",
+   "hidden::onlyAdminsAssign",
+   "hidden::replyBoundaryAndTrim",
+   "hidden::replyValidation",
+   "hidden::returnedTicketCannotBeMutatedFromOutside",
+   "hidden::staffCanCreateTicketsToo",
+   "hidden::staffCanReplyAndAuthorIsRecorded",
+   "hidden::unicodeRepliesRoundTrip",
+   "hidden::unknownOrMissingUserIs401Everywhere",
+   "hidden::unknownStatusIs400",
+   "hidden::userIdIsTrimmed"
+  ],
+  "visible": [
+   "visible::agentCanOpenAnyTicket",
+   "visible::closedTicketIsFinal",
+   "visible::createdTicketCanBeFetched",
+   "visible::customerCannotResolveOwnTicket",
+   "visible::customerListsOnlyOwnTickets",
+   "visible::replyIsSavedOnTheTicket",
+   "visible::replyWithoutMessageIs400"
+  ]
+ }
+}

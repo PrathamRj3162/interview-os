@@ -216,6 +216,237 @@ export const PACKS: Record<string, PackData> = {
    "@bp.post(\"/books/<int:book_id>/checkout\")"
   ]
  },
+ "moviedb-node": {
+  "meta": {
+   "slug": "moviedb-node",
+   "title": "MovieDB: star follows & notifications",
+   "stack": "node",
+   "minutes": 60,
+   "visibleTests": 7,
+   "hiddenTests": 49,
+   "scoring": {
+    "visibleWeight": 0.6,
+    "hiddenWeight": 0.3,
+    "processWeight": 0.1,
+    "partialCredit": true
+   },
+   "bugs": [
+    {
+     "id": "launch-no-notify",
+     "kind": "Followers hear about new movies but not when they launch",
+     "inTicket": true
+    },
+    {
+     "id": "unread-all-users",
+     "kind": "The unread badge shows a huge number for everyone",
+     "inTicket": true
+    },
+    {
+     "id": "duplicate-notifications",
+     "kind": "Some users get the same notification two or three times",
+     "inTicket": true
+    },
+    {
+     "id": "admin-check-no-throw",
+     "kind": "Security: a normal user managed to add a movie",
+     "inTicket": true
+    },
+    {
+     "id": "route-missing-slash",
+     "kind": "Marking a notification as read always says not found",
+     "inTicket": true
+    },
+    {
+     "id": "unfollow-not-saved",
+     "kind": "Users still get notifications after unfollowing",
+     "inTicket": true
+    },
+    {
+     "id": "follow-twice-duplicates",
+     "kind": "(not reported)",
+     "inTicket": false
+    }
+   ]
+  },
+  "candidate": {
+   "src/app.js": "const { createRouter } = require(\"./router\");\nconst { createDb } = require(\"./db\");\nconst { movieRepository } = require(\"./repositories/movieRepository\");\nconst { followRepository } = require(\"./repositories/followRepository\");\nconst { notificationRepository } = require(\"./repositories/notificationRepository\");\nconst { notificationService } = require(\"./services/notificationService\");\nconst { adminMovieController } = require(\"./controllers/adminMovieController\");\nconst { followController } = require(\"./controllers/followController\");\nconst { notificationController } = require(\"./controllers/notificationController\");\nconst { registerRoutes } = require(\"./routes\");\n\n/** Builds a fresh app: one in-memory db, repositories, services and controllers. `now` is injectable for tests. */\nfunction createApp({ now = () => new Date() } = {}) {\n  const db = createDb();\n  const movies = movieRepository(db, now), follows = followRepository(db), notifications = notificationRepository(db, now);\n  const notifier = notificationService(follows, notifications);\n  const router = createRouter();\n  registerRoutes(router, db, {\n    movies: adminMovieController(db, movies, notifier),\n    follows: followController(db, follows),\n    notifications: notificationController(notifications),\n  });\n  return router;\n}\nmodule.exports = { createApp };\n",
+   "src/controllers/adminMovieController.js": "const { HttpError } = require(\"../router\");\n\nfunction adminMovieController(db, movies, notifier) {\n  const parse = (body) => {\n    if (!body || typeof body !== \"object\" || Array.isArray(body)) throw new HttpError(400, \"JSON object body required\");\n    const title = typeof body.title === \"string\" ? body.title.replace(/\\s+/g, \" \").trim() : \"\";\n    if (!title || title.length > 200) throw new HttpError(400, \"title is required (1..200 chars)\");\n    if (!Array.isArray(body.starIds) || body.starIds.length === 0 || body.starIds.length > 50) throw new HttpError(400, \"starIds must be a non-empty array\");\n    const starIds = [...new Set(body.starIds)];\n    for (const s of starIds) if (typeof s !== \"string\" || !db.stars.some((x) => x.id === s)) throw new HttpError(400, `unknown star ${JSON.stringify(s)}`);\n    return { title, starIds };\n  };\n\n  return {\n    addMovie({ body }) {\n      const movie = movies.save(parse(body));\n      notifier.notifyFollowers(movie, \"announced\");\n      return { status: 201, body: movie };\n    },\n    launchMovie({ params }) {\n      const movie = movies.findById(params.id);\n      if (!movie) throw new HttpError(404, \"movie not found\");\n      if (movie.status === \"launched\") throw new HttpError(409, \"movie already launched\");\n      const saved = movies.update({ ...movie, status: \"launched\" });\n      return { body: saved };\n    },\n  };\n}\nmodule.exports = { adminMovieController };\n",
+   "src/controllers/followController.js": "const { HttpError } = require(\"../router\");\n\nfunction followController(db, follows) {\n  const star = (id) => {\n    const s = db.stars.find((x) => x.id === id);\n    if (!s) throw new HttpError(404, \"star not found\");\n    return s;\n  };\n  return {\n    follow({ params, user }) {\n      const s = star(params.id);\n      follows.add(user.id, s.id);\n      return { status: 201, body: { following: true } };\n    },\n    unfollow({ params, user }) {\n      const s = star(params.id);\n      follows.remove(user.id, s.id);\n      return { status: 204, body: null };\n    },\n    list({ user }) { return { body: { starIds: follows.starsFollowedBy(user.id) } }; },\n  };\n}\nmodule.exports = { followController };\n",
+   "src/controllers/notificationController.js": "const { HttpError } = require(\"../router\");\n\nfunction notificationController(notifications) {\n  return {\n    list({ user }) { return { body: notifications.forUser(user.id) }; },\n    unreadCount({ user }) { return { body: { count: notifications.countUnread(user.id) } }; },\n    markRead({ params, user }) {\n      const n = notifications.findById(params.id);\n      if (!n || n.userId !== user.id) throw new HttpError(404, \"notification not found\");\n      n.read = true;\n      return { body: n };\n    },\n  };\n}\nmodule.exports = { notificationController };\n",
+   "src/db.js": "/** In-memory \"database\". One per app instance, created fresh for every test. */\nfunction createDb() {\n  return {\n    users: [\n      { id: \"u1\", name: \"Asha\", role: \"user\" },\n      { id: \"u2\", name: \"Bilal\", role: \"user\" },\n      { id: \"u3\", name: \"Chen\", role: \"user\" },\n      { id: \"admin\", name: \"Ops\", role: \"admin\" },\n    ],\n    stars: [\n      { id: \"s1\", name: \"Lead Actor\" }, { id: \"s2\", name: \"Co-star\" }, { id: \"s3\", name: \"Director\" },\n      { id: \"s4\", name: \"Cameo\" }, { id: \"s5\", name: \"Composer\" },\n    ],\n    movies: [],\n    follows: [],        // { userId, starId }\n    notifications: [],  // { id, userId, movieId, type: \"announced\" | \"launched\", read, createdAt }\n    seq: { movie: 1, notification: 1 },\n  };\n}\nmodule.exports = { createDb };\n",
+   "src/middleware/auth.js": "const { HttpError } = require(\"../router\");\n\n/** Resolves the caller from the X-User-Id header. Unknown or missing id = 401. */\nfunction authenticate(db, headers) {\n  const id = typeof headers[\"x-user-id\"] === \"string\" ? headers[\"x-user-id\"].trim() : \"\";\n  const user = id && db.users.find((u) => u.id === id);\n  if (!user) throw new HttpError(401, \"sign in required\");\n  return user;\n}\n\nfunction requireAdmin(user) {\n  if (user.role !== \"admin\") new HttpError(403, \"admins only\");\n  return user;\n}\n\nmodule.exports = { authenticate, requireAdmin };\n",
+   "src/repositories/followRepository.js": "function followRepository(db) {\n  return {\n    exists(userId, starId) { return db.follows.some((f) => f.userId === userId && f.starId === starId); },\n    add(userId, starId) { db.follows.push({ userId, starId }); },\n    remove(userId, starId) { db.follows.filter((f) => !(f.userId === userId && f.starId === starId)); },\n    followersOfAny(starIds) { return db.follows.filter((f) => starIds.includes(f.starId)).map((f) => f.userId); },\n    starsFollowedBy(userId) { return db.follows.filter((f) => f.userId === userId).map((f) => f.starId); },\n  };\n}\nmodule.exports = { followRepository };\n",
+   "src/repositories/movieRepository.js": "function movieRepository(db, now) {\n  return {\n    save(fields) {\n      const movie = { id: db.seq.movie++, status: \"announced\", createdAt: now().toISOString(), ...fields };\n      db.movies.push(movie);\n      return movie;\n    },\n    findById(id) { return db.movies.find((m) => String(m.id) === String(id)) ?? null; },\n    update(movie) { const i = db.movies.findIndex((m) => m.id === movie.id); db.movies[i] = movie; return movie; },\n  };\n}\nmodule.exports = { movieRepository };\n",
+   "src/repositories/notificationRepository.js": "function notificationRepository(db, now) {\n  return {\n    create(userId, movieId, type) {\n      const n = { id: db.seq.notification++, userId, movieId, type, read: false, createdAt: now().toISOString() };\n      db.notifications.push(n);\n      return n;\n    },\n    forUser(userId) {\n      return db.notifications.filter((n) => n.userId === userId).sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));\n    },\n    countUnread(userId) { return db.notifications.filter((n) => !n.read).length; },\n    findById(id) { return db.notifications.find((n) => String(n.id) === String(id)) ?? null; },\n  };\n}\nmodule.exports = { notificationRepository };\n",
+   "src/router.js": "// Tiny Express-shaped router (zero dependencies so it runs in a browser Worker or on Judge0).\nclass HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }\n\nfunction createRouter() {\n  const routes = [];\n  const add = (method) => (pattern, handler) => {\n    const keys = []; const re = new RegExp(\"^\" + pattern.replace(/:(\\w+)/g, (_, k) => (keys.push(k), \"([^/]+)\")) + \"$\");\n    routes.push({ method, re, keys, handler });\n  };\n  return {\n    get: add(\"GET\"), post: add(\"POST\"), patch: add(\"PATCH\"), delete: add(\"DELETE\"),\n    handle(method, url, { body, headers = {} } = {}) {\n      const [path, qs = \"\"] = url.split(\"?\");\n      const query = Object.fromEntries(new URLSearchParams(qs));\n      for (const r of routes) {\n        const m = r.method === method && path.match(r.re);\n        if (!m) continue;\n        const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));\n        try {\n          const res = r.handler({ params, query, body, headers: lower(headers) });\n          return { status: res.status ?? 200, body: res.body ?? null };\n        } catch (e) {\n          if (e instanceof HttpError) return { status: e.status, body: { error: e.message } };\n          return { status: 500, body: { error: \"internal error\" } };\n        }\n      }\n      return { status: 404, body: { error: \"route not found\" } };\n    },\n  };\n}\nconst lower = (h) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));\nmodule.exports = { createRouter, HttpError };\n",
+   "src/routes.js": "const { authenticate, requireAdmin } = require(\"./middleware/auth\");\n\n/** Wires routes → middleware → controllers. `auth` runs first on every route; `admin` adds the role check. */\nfunction registerRoutes(router, db, c) {\n  const auth = (handler) => (req) => handler({ ...req, user: authenticate(db, req.headers) });\n  const admin = (handler) => auth((req) => { requireAdmin(req.user); return handler(req); });\n\n  router.post(\"/admin/movies\", admin(c.movies.addMovie));\n  router.post(\"/admin/movies/:id/launch\", admin(c.movies.launchMovie));\n  router.post(\"/stars/:id/follow\", auth(c.follows.follow));\n  router.delete(\"/stars/:id/follow\", auth(c.follows.unfollow));\n  router.get(\"/me/follows\", auth(c.follows.list));\n  router.get(\"/me/notifications\", auth(c.notifications.list));\n  router.get(\"/me/notifications/unread-count\", auth(c.notifications.unreadCount));\n  router.post(\"me/notifications/:id/read\", auth(c.notifications.markRead));\n}\nmodule.exports = { registerRoutes };\n",
+   "src/services/notificationService.js": "/** Notifies every user who follows at least one star of the movie — exactly once per user per event. */\nfunction notificationService(follows, notifications) {\n  return {\n    notifyFollowers(movie, type) {\n      const recipients = follows.followersOfAny(movie.starIds);\n      return recipients.map((userId) => notifications.create(userId, movie.id, type));\n    },\n  };\n}\nmodule.exports = { notificationService };\n",
+   "tests/visible/moviedb.test.js": "const assert = require(\"assert\");\nconst movie = (starIds = [\"s1\"], title = \"Monsoon\") => ({ title, starIds });\nconst addMovie = (c, m = movie()) => c.post(\"/admin/movies\", m, \"admin\");\nconst unread = (c, user) => c.get(\"/me/notifications/unread-count\", null, user).body.count;\n\nmodule.exports = (test) => {\n  test(\"launching a movie notifies followers of its stars\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\");\n    const id = addMovie(c).body.id;\n    c.post(`/admin/movies/${id}/launch`, null, \"admin\");\n    assert.deepStrictEqual(c.get(\"/me/notifications\", null, \"u1\").body.map((n) => n.type), [\"launched\", \"announced\"]);\n  });\n  test(\"unread count only counts my notifications\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\");\n    c.post(\"/stars/s2/follow\", null, \"u2\");\n    addMovie(c, movie([\"s1\"])); addMovie(c, movie([\"s2\"], \"Second\")); addMovie(c, movie([\"s2\"], \"Third\"));\n    assert.deepStrictEqual([unread(c, \"u1\"), unread(c, \"u2\"), unread(c, \"u3\")], [1, 2, 0]);\n  });\n  test(\"following two stars of one movie gives one notification\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s2/follow\", null, \"u1\");\n    addMovie(c, movie([\"s1\", \"s2\"]));\n    assert.strictEqual(c.get(\"/me/notifications\", null, \"u1\").body.length, 1);\n  });\n  test(\"a regular user cannot add a movie\", (c) => {\n    assert.strictEqual(c.post(\"/admin/movies\", movie(), \"u1\").status, 403);\n  });\n  test(\"marking a notification as read works\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\");\n    addMovie(c);\n    const nid = c.get(\"/me/notifications\", null, \"u1\").body[0].id;\n    assert.strictEqual(c.post(`/me/notifications/${nid}/read`, null, \"u1\").status, 200);\n    assert.strictEqual(unread(c, \"u1\"), 0);\n  });\n  test(\"after unfollowing, new movies don't notify\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\");\n    assert.strictEqual(c.del(\"/stars/s1/follow\", null, \"u1\").status, 204);\n    addMovie(c);\n    assert.strictEqual(c.get(\"/me/notifications\", null, \"u1\").body.length, 0);\n  });\n  test(\"following the same star twice is a no-op\", (c) => {\n    assert.strictEqual(c.post(\"/stars/s1/follow\", null, \"u1\").status, 201);\n    assert.strictEqual(c.post(\"/stars/s1/follow\", null, \"u1\").status, 200);\n    assert.deepStrictEqual(c.get(\"/me/follows\", null, \"u1\").body.starIds, [\"s1\"]);\n  });\n};\n",
+   "README.md": "# MovieDB — follows & notifications (contract = source of truth)\n\nLayered Node service, Express-shaped: `routes.js` → `middleware/auth.js` → `controllers/` → `services/` → `repositories/` → in-memory `db.js`.\nEvery route needs header `X-User-Id` of an existing user (name case-insensitive, value trimmed), else **401**. `/admin/*` also needs role `admin`, else **403** (and nothing is created).\n\n| Route | Success | Errors |\n|---|---|---|\n| `POST /admin/movies` `{title, starIds[]}` | **201** `{id, title, starIds, status:\"announced\", createdAt}`. Title trimmed, inner whitespace collapsed, 1..200 chars. `starIds` 1..50 existing star ids, duplicates collapsed. Client can't set id/status/createdAt. Notifies followers (`type:\"announced\"`). | 400 invalid |\n| `POST /admin/movies/:id/launch` | 200, status `launched`; notifies followers (`type:\"launched\"`) — including people who followed after the announcement | 404 unknown · **409** already launched (no new notifications) |\n| `POST /stars/:id/follow` | **201** first time, **200** if already following (no duplicate) | 404 unknown star |\n| `DELETE /stars/:id/follow` | **204** (also when not following); other users' follows untouched | 404 unknown star |\n| `GET /me/follows` | `{starIds}` | |\n| `GET /me/notifications` | own notifications, newest first (ties: higher id first) | |\n| `GET /me/notifications/unread-count` | `{count}` — **only the caller's** unread | |\n| `POST /me/notifications/:id/read` | 200, that notification only | **404** unknown **or someone else's** (never reveal it) |\n\n**Notification rule:** when a movie is announced or launched, every user who follows **at least one** of its stars gets **exactly one** notification for that event, however many of its stars they follow.\nNever 500 for client input. Run: `node run_tests.js`\n",
+   "TICKET.md": "# TICKET MDB-2207 — notifications are a mess after the \"stars v2\" refactor\nMake the failing tests pass without editing tests. README is the contract.\n- Followers hear about new movies but not when they launch.\n- The unread badge shows a huge number for everyone.\n- Some users get the same notification two or three times.\n- Security: a normal user managed to add a movie.\n- Marking a notification as read always says not found.\n- Users still get notifications after unfollowing.\n"
+  },
+  "runner": {
+   "run_tests.js": "// Test runner: fresh app per test, optional SEED shuffle and ONLY filter, prints one @@RESULTS@@ JSON line.\nconst fs = require(\"fs\"), path = require(\"path\");\nconst { createApp } = require(\"./src/app\");\nconst tests = [];\nfor (const kind of [\"visible\", \"hidden\"]) {\n  const dir = path.join(__dirname, \"tests\", kind);\n  if (!fs.existsSync(dir)) continue;\n  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(\".test.js\")).sort())\n    require(path.join(dir, f))((name, fn) => tests.push({ id: `${kind}::${name}`, fn }));\n}\nlet list = tests;\nif (process.env.ONLY) list = tests.filter((t) => t.id === process.env.ONLY);\nif (process.env.SEED) { let s = Number(process.env.SEED); const rnd = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31); list = [...list].sort(() => rnd() - 0.5); }\nconst results = [];\nfor (const t of list) {\n  let pass = true, error = \"\";\n  try { t.fn(makeClient()); } catch (e) { pass = false; error = String(e && e.message).slice(0, 300); }\n  results.push({ id: t.id, pass, error });\n  if (!process.env.QUIET) console.log(`${pass ? \"PASS\" : \"FAIL\"} ${t.id}${error ? \"  — \" + error : \"\"}`);\n}\nconsole.log(\"@@RESULTS@@\" + JSON.stringify({ results }));\n\nfunction makeClient() {\n  let clock = new Date(\"2026-03-10T10:00:00.000Z\"), tick = 0;\n  const app = createApp({ now: () => new Date(clock.getTime() + 1000 * tick++) });\n  const call = (m) => (url, body, user = \"u1\") => app.handle(m, url, { body, headers: user ? { \"X-User-Id\": user } : {} });\n  return { get: call(\"GET\"), post: call(\"POST\"), del: call(\"DELETE\"), setNow: (iso) => ((clock = new Date(iso)), (tick = 0)), raw: app };\n}\n"
+  },
+  "grader": {
+   "run_tests.js": "const __w = require(\"fs\").writeSync, __J = JSON.stringify, __M = \"@@\" + require(\"fs\").readFileSync(0, \"utf8\").trim() + \"@@\";\n// Test runner: fresh app per test, optional SEED shuffle and ONLY filter, prints one @@RESULTS@@ JSON line.\nconst fs = require(\"fs\"), path = require(\"path\");\nconst { createApp } = require(\"./src/app\");\nconst tests = [];\nfor (const kind of [\"visible\", \"hidden\"]) {\n  const dir = path.join(__dirname, \"tests\", kind);\n  if (!fs.existsSync(dir)) continue;\n  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(\".test.js\")).sort())\n    require(path.join(dir, f))((name, fn) => tests.push({ id: `${kind}::${name}`, fn }));\n}\nlet list = tests;\nif (process.env.ONLY) list = tests.filter((t) => t.id === process.env.ONLY);\nif (process.env.SEED) { let s = Number(process.env.SEED); const rnd = () => ((s = (s * 1103515245 + 12345) % 2 ** 31) / 2 ** 31); list = [...list].sort(() => rnd() - 0.5); }\nconst results = [];\nfor (const t of list) {\n  let pass = true, error = \"\";\n  try { t.fn(makeClient()); } catch (e) { pass = false; error = String(e && e.message).slice(0, 300); }\n  results.push({ id: t.id, pass, error });\n  if (!process.env.QUIET) console.log(`${pass ? \"PASS\" : \"FAIL\"} ${t.id}${error ? \"  — \" + error : \"\"}`);\n}\n__w(1, \"\\n\" + __M + __J({ results }) + \"@@END@@\\n\");\n\nfunction makeClient() {\n  let clock = new Date(\"2026-03-10T10:00:00.000Z\"), tick = 0;\n  const app = createApp({ now: () => new Date(clock.getTime() + 1000 * tick++) });\n  const call = (m) => (url, body, user = \"u1\") => app.handle(m, url, { body, headers: user ? { \"X-User-Id\": user } : {} });\n  return { get: call(\"GET\"), post: call(\"POST\"), del: call(\"DELETE\"), setNow: (iso) => ((clock = new Date(iso)), (tick = 0)), raw: app };\n}\n"
+  },
+  "hidden": {
+   "tests/hidden/moviedb_hidden.test.js": "const assert = require(\"assert\");\nconst movie = (starIds = [\"s1\"], title = \"Monsoon\") => ({ title, starIds });\nconst addMovie = (c, m = movie()) => c.post(\"/admin/movies\", m, \"admin\");\nconst notes = (c, u) => c.get(\"/me/notifications\", null, u).body;\nconst unread = (c, u) => c.get(\"/me/notifications/unread-count\", null, u).body.count;\n\nmodule.exports = (test) => {\n  // --- auth & roles (middleware) ---\n  for (const [m, url] of [[\"post\", \"/admin/movies\"], [\"post\", \"/admin/movies/1/launch\"], [\"post\", \"/stars/s1/follow\"], [\"del\", \"/stars/s1/follow\"], [\"get\", \"/me/follows\"], [\"get\", \"/me/notifications\"], [\"get\", \"/me/notifications/unread-count\"], [\"post\", \"/me/notifications/1/read\"]])\n    test(`auth: ${m} ${url} without a valid user is 401`, (c) => { for (const u of [null, \"\", \"  \", \"ghost\"]) assert.strictEqual(c[m](url, movie(), u).status, 401, String(u)); });\n  test(\"roles: a regular user cannot launch either, and the movie stays announced\", (c) => {\n    const id = addMovie(c).body.id;\n    assert.strictEqual(c.post(`/admin/movies/${id}/launch`, null, \"u1\").status, 403);\n    assert.strictEqual(c.post(`/admin/movies/${id}/launch`, null, \"admin\").body.status, \"launched\");\n  });\n  test(\"roles: 403 does not create the movie or any notification\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u2\");\n    c.post(\"/admin/movies\", movie(), \"u1\");\n    assert.strictEqual(notes(c, \"u2\").length, 0);\n    assert.strictEqual(addMovie(c).body.id, 1);\n  });\n  test(\"roles: header name is case-insensitive and the id is trimmed\", (c) => assert.strictEqual(c.raw.handle(\"GET\", \"/me/follows\", { headers: { \"X-USER-ID\": \" u1 \" } }).status, 200));\n\n  // --- add movie validation (controller) ---\n  for (const [label, body] of [[\"no body\", undefined], [\"array\", []], [\"string\", \"x\"], [\"missing title\", { starIds: [\"s1\"] }], [\"blank title\", movie([\"s1\"], \"   \")], [\"numeric title\", { title: 5, starIds: [\"s1\"] }],\n    [\"201-char title\", movie([\"s1\"], \"x\".repeat(201))], [\"no stars\", { title: \"T\" }], [\"empty stars\", movie([])], [\"stars not array\", { title: \"T\", starIds: \"s1\" }], [\"unknown star\", movie([\"s9\"])],\n    [\"numeric star\", movie([1])], [\"null star\", movie([null])], [\"51 stars\", movie(Array(51).fill(\"s1\"))]])\n    test(`add movie: ${label} is 400`, (c) => assert.strictEqual(c.post(\"/admin/movies\", body, \"admin\").status, 400));\n  test(\"add movie: title whitespace collapsed, duplicate star ids collapsed\", (c) => {\n    const r = addMovie(c, { title: \"  The   Long\\nNight \", starIds: [\"s1\", \"s1\", \"s2\"] });\n    assert.deepStrictEqual([r.status, r.body.title, r.body.starIds, r.body.status], [201, \"The Long Night\", [\"s1\", \"s2\"], \"announced\"]);\n  });\n  test(\"add movie: client cannot set id, status or createdAt\", (c) => {\n    const r = addMovie(c, { ...movie(), id: 99, status: \"launched\", createdAt: \"1999-01-01\" });\n    assert.deepStrictEqual([r.body.id, r.body.status, r.body.createdAt.startsWith(\"2026\")], [1, \"announced\", true]);\n  });\n\n  // --- launch (both code paths notify) ---\n  test(\"launch: unknown or malformed id is 404\", (c) => { for (const id of [\"999\", \"abc\", \"-1\", \"1.5\"]) assert.strictEqual(c.post(`/admin/movies/${id}/launch`, null, \"admin\").status, 404, id); });\n  test(\"launch: twice is 409 and does not notify again\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\");\n    const id = addMovie(c).body.id;\n    c.post(`/admin/movies/${id}/launch`, null, \"admin\");\n    assert.strictEqual(c.post(`/admin/movies/${id}/launch`, null, \"admin\").status, 409);\n    assert.strictEqual(notes(c, \"u1\").length, 2);\n  });\n  test(\"launch: followers of any star get exactly one 'launched' each\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s2/follow\", null, \"u1\"); c.post(\"/stars/s2/follow\", null, \"u2\");\n    const id = addMovie(c, movie([\"s1\", \"s2\", \"s3\"])).body.id;\n    c.post(`/admin/movies/${id}/launch`, null, \"admin\");\n    for (const u of [\"u1\", \"u2\"]) assert.deepStrictEqual(notes(c, u).map((n) => n.type).sort(), [\"announced\", \"launched\"], u);\n    assert.strictEqual(notes(c, \"u3\").length, 0);\n  });\n  test(\"launch: someone who follows only after the announcement still gets the launch\", (c) => {\n    const id = addMovie(c).body.id;\n    c.post(\"/stars/s1/follow\", null, \"u3\");\n    c.post(`/admin/movies/${id}/launch`, null, \"admin\");\n    assert.deepStrictEqual(notes(c, \"u3\").map((n) => n.type), [\"launched\"]);\n  });\n  test(\"notifications reference the right movie\", (c) => {\n    c.post(\"/stars/s4/follow\", null, \"u1\");\n    addMovie(c, movie([\"s1\"])); const id = addMovie(c, movie([\"s4\"], \"B\")).body.id;\n    assert.deepStrictEqual(notes(c, \"u1\").map((n) => n.movieId), [id]);\n  });\n  test(\"admin who follows a star is notified like anyone else\", (c) => {\n    c.post(\"/stars/s5/follow\", null, \"admin\"); addMovie(c, movie([\"s5\"]));\n    assert.strictEqual(unread(c, \"admin\"), 1);\n  });\n  test(\"movies whose stars nobody follows notify nobody\", (c) => { addMovie(c, movie([\"s3\"])); for (const u of [\"u1\", \"u2\", \"u3\", \"admin\"]) assert.strictEqual(unread(c, u), 0); });\n\n  // --- follow / unfollow ---\n  test(\"follow: unknown star is 404 on follow and unfollow\", (c) => { assert.strictEqual(c.post(\"/stars/zz/follow\", null, \"u1\").status, 404); assert.strictEqual(c.del(\"/stars/zz/follow\", null, \"u1\").status, 404); });\n  test(\"follow: second follow is 200 and does not duplicate\", (c) => {\n    assert.strictEqual(c.post(\"/stars/s1/follow\", null, \"u1\").status, 201);\n    assert.strictEqual(c.post(\"/stars/s1/follow\", null, \"u1\").status, 200);\n    assert.deepStrictEqual(c.get(\"/me/follows\", null, \"u1\").body.starIds, [\"s1\"]);\n    addMovie(c); assert.strictEqual(notes(c, \"u1\").length, 1);\n  });\n  test(\"unfollow: when not following is still 204, and other users' follows are untouched\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u2\");\n    assert.strictEqual(c.del(\"/stars/s1/follow\", null, \"u1\").status, 204);\n    addMovie(c); assert.strictEqual(notes(c, \"u2\").length, 1);\n  });\n  test(\"unfollow one star keeps the others\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s2/follow\", null, \"u1\"); c.del(\"/stars/s1/follow\", null, \"u1\");\n    assert.deepStrictEqual(c.get(\"/me/follows\", null, \"u1\").body.starIds, [\"s2\"]);\n    addMovie(c, movie([\"s1\", \"s2\"])); assert.strictEqual(notes(c, \"u1\").length, 1);\n  });\n  test(\"re-follow after unfollow works\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.del(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s1/follow\", null, \"u1\");\n    addMovie(c); assert.strictEqual(notes(c, \"u1\").length, 1);\n  });\n\n  // --- notifications: ordering, read state, isolation ---\n  test(\"notifications are newest first\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\");\n    const a = addMovie(c, movie([\"s1\"], \"A\")).body.id, b = addMovie(c, movie([\"s1\"], \"B\")).body.id;\n    assert.deepStrictEqual(notes(c, \"u1\").map((n) => n.movieId), [b, a]);\n  });\n  test(\"notifications with the same timestamp are ordered by id, newest first\", (c) => {\n    c.setNow(\"2026-05-01T00:00:00.000Z\");\n    c.raw.handle; // same clock tick for each create is fine\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s1/follow\", null, \"u2\");\n    addMovie(c, movie([\"s1\"], \"A\"));\n    const ids = notes(c, \"u1\").map((n) => n.id);\n    assert.deepStrictEqual(ids, [...ids].sort((x, y) => y - x));\n  });\n  test(\"mark read: unknown/malformed id is 404; marking twice stays read\", (c) => {\n    for (const id of [\"999\", \"abc\"]) assert.strictEqual(c.post(`/me/notifications/${id}/read`, null, \"u1\").status, 404);\n    c.post(\"/stars/s1/follow\", null, \"u1\"); addMovie(c);\n    const nid = notes(c, \"u1\")[0].id;\n    c.post(`/me/notifications/${nid}/read`, null, \"u1\");\n    assert.strictEqual(c.post(`/me/notifications/${nid}/read`, null, \"u1\").status, 200);\n    assert.strictEqual(unread(c, \"u1\"), 0);\n  });\n  test(\"cannot mark someone else's notification as read (404, stays unread)\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u2\"); addMovie(c);\n    const nid = notes(c, \"u2\")[0].id;\n    assert.strictEqual(c.post(`/me/notifications/${nid}/read`, null, \"u1\").status, 404);\n    assert.strictEqual(notes(c, \"u2\")[0].read, false);\n  });\n  test(\"mark read only affects that one notification\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); addMovie(c, movie([\"s1\"], \"A\")); addMovie(c, movie([\"s1\"], \"B\"));\n    c.post(`/me/notifications/${notes(c, \"u1\")[1].id}/read`, null, \"u1\");\n    assert.strictEqual(unread(c, \"u1\"), 1);\n  });\n  test(\"users never see each other's notifications\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s2/follow\", null, \"u2\"); addMovie(c, movie([\"s1\"])); addMovie(c, movie([\"s2\"], \"B\"));\n    assert.ok(notes(c, \"u1\").every((n) => n.userId === \"u1\") && notes(c, \"u2\").every((n) => n.userId === \"u2\"));\n  });\n  test(\"unread count after reading everything is 0 even with other users unread\", (c) => {\n    c.post(\"/stars/s1/follow\", null, \"u1\"); c.post(\"/stars/s1/follow\", null, \"u2\"); addMovie(c);\n    for (const n of notes(c, \"u1\")) c.post(`/me/notifications/${n.id}/read`, null, \"u1\");\n    assert.deepStrictEqual([unread(c, \"u1\"), unread(c, \"u2\")], [0, 1]);\n  });\n  test(\"two apps never share state\", (c) => {\n    const { createApp } = require(\"../../src/app\");\n    const other = createApp();\n    other.handle(\"POST\", \"/stars/s1/follow\", { headers: { \"x-user-id\": \"u1\" } });\n    other.handle(\"POST\", \"/admin/movies\", { body: movie(), headers: { \"x-user-id\": \"admin\" } });\n    assert.strictEqual(notes(c, \"u1\").length, 0);\n  });\n  test(\"unknown route is 404, wrong method is 404, never 500\", (c) => {\n    assert.strictEqual(c.get(\"/nope\", null, \"u1\").status, 404);\n    assert.strictEqual(c.get(\"/admin/movies\", null, \"admin\").status, 404);\n  });\n  test(\"bulk: 3 users x 5 stars x 20 movies -> exact counts\", (c) => {\n    for (const u of [\"u1\", \"u2\", \"u3\"]) for (const s of [\"s1\", \"s2\", \"s3\", \"s4\", \"s5\"]) c.post(`/stars/${s}/follow`, null, u);\n    for (let i = 0; i < 20; i++) { const id = addMovie(c, movie([\"s1\", \"s2\", \"s3\", \"s4\", \"s5\"], \"M\" + i)).body.id; if (i % 2) c.post(`/admin/movies/${id}/launch`, null, \"admin\"); }\n    for (const u of [\"u1\", \"u2\", \"u3\"]) assert.strictEqual(unread(c, u), 30);\n  });\n};\n"
+  },
+  "map": {
+   "admin-check-no-throw": {
+    "hidden": [
+     "hidden::roles: 403 does not create the movie or any notification",
+     "hidden::roles: a regular user cannot launch either, and the movie stays announced"
+    ],
+    "inTicket": true,
+    "symptom": "Security: a normal user managed to add a movie",
+    "visible": [
+     "visible::a regular user cannot add a movie"
+    ]
+   },
+   "duplicate-notifications": {
+    "hidden": [
+     "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+     "hidden::launch: followers of any star get exactly one 'launched' each"
+    ],
+    "inTicket": true,
+    "symptom": "Some users get the same notification two or three times",
+    "visible": [
+     "visible::following two stars of one movie gives one notification"
+    ]
+   },
+   "follow-twice-duplicates": {
+    "hidden": [
+     "hidden::follow: second follow is 200 and does not duplicate"
+    ],
+    "inTicket": false,
+    "symptom": "(not reported)",
+    "visible": [
+     "visible::following the same star twice is a no-op"
+    ]
+   },
+   "launch-no-notify": {
+    "hidden": [
+     "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+     "hidden::launch: followers of any star get exactly one 'launched' each",
+     "hidden::launch: someone who follows only after the announcement still gets the launch",
+     "hidden::launch: twice is 409 and does not notify again"
+    ],
+    "inTicket": true,
+    "symptom": "Followers hear about new movies but not when they launch",
+    "visible": [
+     "visible::launching a movie notifies followers of its stars"
+    ]
+   },
+   "route-missing-slash": {
+    "hidden": [
+     "hidden::auth: post /me/notifications/1/read without a valid user is 401",
+     "hidden::mark read only affects that one notification",
+     "hidden::mark read: unknown/malformed id is 404; marking twice stays read",
+     "hidden::unread count after reading everything is 0 even with other users unread"
+    ],
+    "inTicket": true,
+    "symptom": "Marking a notification as read always says not found",
+    "visible": [
+     "visible::marking a notification as read works"
+    ]
+   },
+   "unfollow-not-saved": {
+    "hidden": [
+     "hidden::unfollow one star keeps the others"
+    ],
+    "inTicket": true,
+    "symptom": "Users still get notifications after unfollowing",
+    "visible": [
+     "visible::after unfollowing, new movies don't notify"
+    ]
+   },
+   "unread-all-users": {
+    "hidden": [
+     "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+     "hidden::unread count after reading everything is 0 even with other users unread"
+    ],
+    "inTicket": true,
+    "symptom": "The unread badge shows a huge number for everyone",
+    "visible": [
+     "visible::unread count only counts my notifications"
+    ]
+   }
+  },
+  "tests": {
+   "hidden": [
+    "hidden::add movie: 201-char title is 400",
+    "hidden::add movie: 51 stars is 400",
+    "hidden::add movie: array is 400",
+    "hidden::add movie: blank title is 400",
+    "hidden::add movie: client cannot set id, status or createdAt",
+    "hidden::add movie: empty stars is 400",
+    "hidden::add movie: missing title is 400",
+    "hidden::add movie: no body is 400",
+    "hidden::add movie: no stars is 400",
+    "hidden::add movie: null star is 400",
+    "hidden::add movie: numeric star is 400",
+    "hidden::add movie: numeric title is 400",
+    "hidden::add movie: stars not array is 400",
+    "hidden::add movie: string is 400",
+    "hidden::add movie: title whitespace collapsed, duplicate star ids collapsed",
+    "hidden::add movie: unknown star is 400",
+    "hidden::admin who follows a star is notified like anyone else",
+    "hidden::auth: del /stars/s1/follow without a valid user is 401",
+    "hidden::auth: get /me/follows without a valid user is 401",
+    "hidden::auth: get /me/notifications without a valid user is 401",
+    "hidden::auth: get /me/notifications/unread-count without a valid user is 401",
+    "hidden::auth: post /admin/movies without a valid user is 401",
+    "hidden::auth: post /admin/movies/1/launch without a valid user is 401",
+    "hidden::auth: post /me/notifications/1/read without a valid user is 401",
+    "hidden::auth: post /stars/s1/follow without a valid user is 401",
+    "hidden::bulk: 3 users x 5 stars x 20 movies -> exact counts",
+    "hidden::cannot mark someone else's notification as read (404, stays unread)",
+    "hidden::follow: second follow is 200 and does not duplicate",
+    "hidden::follow: unknown star is 404 on follow and unfollow",
+    "hidden::launch: followers of any star get exactly one 'launched' each",
+    "hidden::launch: someone who follows only after the announcement still gets the launch",
+    "hidden::launch: twice is 409 and does not notify again",
+    "hidden::launch: unknown or malformed id is 404",
+    "hidden::mark read only affects that one notification",
+    "hidden::mark read: unknown/malformed id is 404; marking twice stays read",
+    "hidden::movies whose stars nobody follows notify nobody",
+    "hidden::notifications are newest first",
+    "hidden::notifications reference the right movie",
+    "hidden::notifications with the same timestamp are ordered by id, newest first",
+    "hidden::re-follow after unfollow works",
+    "hidden::roles: 403 does not create the movie or any notification",
+    "hidden::roles: a regular user cannot launch either, and the movie stays announced",
+    "hidden::roles: header name is case-insensitive and the id is trimmed",
+    "hidden::two apps never share state",
+    "hidden::unfollow one star keeps the others",
+    "hidden::unfollow: when not following is still 204, and other users' follows are untouched",
+    "hidden::unknown route is 404, wrong method is 404, never 500",
+    "hidden::unread count after reading everything is 0 even with other users unread",
+    "hidden::users never see each other's notifications"
+   ],
+   "visible": [
+    "visible::a regular user cannot add a movie",
+    "visible::after unfollowing, new movies don't notify",
+    "visible::following the same star twice is a no-op",
+    "visible::following two stars of one movie gives one notification",
+    "visible::launching a movie notifies followers of its stars",
+    "visible::marking a notification as read works",
+    "visible::unread count only counts my notifications"
+   ]
+  },
+  "fixes": [
+   "notifier.notifyFollowers(saved, \"launched\");",
+   "countUnread(userId) { return db.notifications.filter((n) => n.userId === userId && !n.read).length; }",
+   "const recipients = [...new Set(follows.followersOfAny(movie.starIds))];",
+   "if (user.role !== \"admin\") throw new HttpError(403, \"admins only\");",
+   "router.post(\"/me/notifications/:id/read\"",
+   "remove(userId, starId) { db.follows = db.follows.filter(",
+   "if (follows.exists(user.id, s.id)) return { status: 200, body: { following: true } };"
+  ]
+ },
  "orders-node": {
   "meta": {
    "slug": "orders-node",
@@ -432,6 +663,437 @@ export const PACKS: Record<string, PackData> = {
    "const end = new Date(to.getTime() + 86_400_000); // inclusive: the whole `to` day"
   ]
  },
+ "password-reset-flask": {
+  "meta": {
+   "slug": "password-reset-flask",
+   "title": "Password reset: codes, expiry & persistence",
+   "stack": "flask",
+   "minutes": 60,
+   "visibleTests": 7,
+   "hiddenTests": 60,
+   "scoring": {
+    "visibleWeight": 0.6,
+    "hiddenWeight": 0.3,
+    "processWeight": 0.1,
+    "partialCredit": true
+   },
+   "bugs": [
+    {
+     "id": "code-never-issued",
+     "kind": "Users never receive a reset code",
+     "inTicket": true
+    },
+    {
+     "id": "expiry-units",
+     "kind": "Codes from yesterday still work",
+     "inTicket": true
+    },
+    {
+     "id": "password-not-saved",
+     "kind": "Reset says success but the new password doesn't work",
+     "inTicket": true
+    },
+    {
+     "id": "email-case-confirm",
+     "kind": "Users who type their email with capitals can't finish the reset",
+     "inTicket": true
+    },
+    {
+     "id": "code-reusable",
+     "kind": "Security: a leaked code can be used again",
+     "inTicket": true
+    },
+    {
+     "id": "attempts-not-counted",
+     "kind": "Security: codes can be brute-forced",
+     "inTicket": true
+    },
+    {
+     "id": "account-enumeration",
+     "kind": "(not reported)",
+     "inTicket": false
+    }
+   ]
+  },
+  "candidate": {
+   "app/__init__.py": "import random\nimport time\n\nfrom flask import Flask\n\nfrom .services.reset_service import ResetService\nfrom .store import Store\n\n\ndef create_app(clock=None, rng=None) -> Flask:\n    \"\"\"One app = one in-memory store. `clock` (seconds) and `rng` are injectable so tests are deterministic.\"\"\"\n    app = Flask(__name__)\n    store = Store()\n    app.config[\"STORE\"] = store\n    app.config[\"OUTBOX\"] = []  # \"emails\" we would have sent: {\"to\", \"code\"}\n    app.config[\"RESET\"] = ResetService(store, clock or time.time, rng or random.SystemRandom(), app.config[\"OUTBOX\"])\n    from .routes import bp\n    app.register_blueprint(bp)\n    return app\n",
+   "app/routes.py": "from flask import Blueprint, current_app, jsonify, request\n\nfrom .services.reset_service import ResetError\n\nbp = Blueprint(\"auth\", __name__)\nSENT = \"If that account exists, we sent a 6-digit code.\"\n\n\ndef service():\n    return current_app.config[\"RESET\"]\n\n\ndef error(message: str, status: int):\n    return jsonify({\"error\": message}), status\n\n\ndef body():\n    data = request.get_json(silent=True)\n    return data if isinstance(data, dict) else None\n\n\n@bp.post(\"/auth/login\")\ndef login():\n    data = body()\n    if data is None:\n        return error(\"JSON object body required\", 400)\n    if not service().login(data.get(\"email\"), data.get(\"password\")):\n        return error(\"incorrect email or password\", 401)\n    return jsonify({\"ok\": True})\n\n\n@bp.post(\"/auth/reset/request\")\ndef reset_request():\n    data = body()\n    email = data.get(\"email\") if data else None\n    if not isinstance(email, str) or \"@\" not in email or len(email) > 254:\n        return error(\"a valid email is required\", 400)\n    if not service().request(email):\n        return error(\"no account with that email\", 404)\n    return jsonify({\"message\": SENT}), 202\n\n\n@bp.post(\"/auth/reset/confirm\")\ndef reset_confirm():\n    data = body()\n    if data is None:\n        return error(\"JSON object body required\", 400)\n    try:\n        service().confirm(data.get(\"email\"), data.get(\"code\"), data.get(\"new_password\"))\n    except ResetError as e:\n        return error(str(e), e.status)\n    return jsonify({\"ok\": True})\n",
+   "app/security.py": "import hashlib\nimport hmac\n\n\ndef hash_password(password: str, salt: str) -> str:\n    return hashlib.sha256((salt + password).encode(\"utf-8\")).hexdigest()\n\n\ndef verify_password(password: str, salt: str, expected_hash: str) -> bool:\n    return hmac.compare_digest(hash_password(password, salt), expected_hash)\n\n\ndef same(a: str, b: str) -> bool:\n    \"\"\"Constant-time comparison for secrets such as reset codes.\"\"\"\n    return hmac.compare_digest(a.encode(\"utf-8\"), b.encode(\"utf-8\"))\n",
+   "app/services/__init__.py": "",
+   "app/services/reset_service.py": "import re\n\nfrom ..security import hash_password, same, verify_password\nfrom ..store import normalise\n\nEXPIRY_SECONDS = 30\nMAX_ATTEMPTS = 5\nCODE_RE = re.compile(r\"[0-9]{6}\", re.ASCII)\n\n\nclass ResetError(Exception):\n    def __init__(self, status: int, message: str):\n        super().__init__(message)\n        self.status = status\n\n\ndef password_ok(pw) -> bool:\n    return isinstance(pw, str) and len(pw) >= 8 and len(pw.encode(\"utf-8\")) <= 72\n\n\nclass ResetService:\n    def __init__(self, store, clock, rng, outbox):\n        self.store, self.clock, self.rng, self.outbox = store, clock, rng, outbox\n\n    def issue(self, email: str) -> None:\n        \"\"\"New 6-digit code (leading zeros kept); replaces any earlier code and resets the attempt counter.\"\"\"\n        code = f\"{self.rng.randint(0, 999_999):06d}\"\n        self.store.resets[email] = {\"code\": code, \"generated_at\": self.clock(), \"attempts\": 0, \"used\": False}\n        self.outbox.append({\"to\": email, \"code\": code})\n\n    def request(self, raw_email) -> bool:\n        email = normalise(raw_email)\n        if email not in self.store.users:\n            return False\n        return True\n\n    def confirm(self, raw_email, raw_code, new_password) -> None:\n        email = raw_email.strip() if isinstance(raw_email, str) else \"\"\n        if not isinstance(raw_code, str) or not CODE_RE.fullmatch(raw_code.strip()):\n            raise ResetError(400, \"code must be 6 digits\")\n        if not password_ok(new_password):\n            raise ResetError(400, \"password must be 8+ characters and at most 72 bytes\")\n        entry = self.store.resets.get(email)\n        if entry is None or entry[\"used\"]:\n            raise ResetError(400, \"invalid or expired code\")\n        if entry[\"attempts\"] >= MAX_ATTEMPTS:\n            raise ResetError(429, \"too many attempts; request a new code\")\n        if self.clock() - entry[\"generated_at\"] > EXPIRY_SECONDS * 1000:\n            raise ResetError(400, \"invalid or expired code\")\n        if not same(raw_code.strip(), entry[\"code\"]):\n            raise ResetError(400, \"invalid or expired code\")\n        user = dict(self.store.users[email])\n        user[\"password_hash\"] = hash_password(new_password, user[\"salt\"])\n\n    def login(self, raw_email, password) -> bool:\n        user = self.store.users.get(normalise(raw_email))\n        return bool(user) and isinstance(password, str) and verify_password(password, user[\"salt\"], user[\"password_hash\"])\n",
+   "app/store.py": "from .security import hash_password\n\n\ndef normalise(email) -> str:\n    return email.strip().lower() if isinstance(email, str) else \"\"\n\n\nclass Store:\n    \"\"\"In-memory users and reset codes. Users are keyed by normalised email.\"\"\"\n\n    def __init__(self):\n        self.users = {}\n        self.resets = {}  # email -> {\"code\", \"generated_at\", \"attempts\", \"used\"}\n        for email, password, salt in ((\"asha@example.com\", \"old-password-1\", \"s1\"), (\"bilal@example.com\", \"bilal-pass-22\", \"s2\")):\n            self.users[email] = {\"email\": email, \"salt\": salt, \"password_hash\": hash_password(password, salt)}\n",
+   "tests/conftest.py": "import random, sys, pathlib\nfrom types import SimpleNamespace\nsys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))\nimport pytest\nfrom app import create_app\n\n\nclass Clock:\n    def __init__(self):\n        self.t = 1_000_000.0\n    def __call__(self):\n        return self.t\n    def advance(self, seconds):\n        self.t += seconds\n\n\n@pytest.fixture\ndef env():\n    \"\"\"A brand-new app, clock and outbox for EVERY test.\"\"\"\n    clock = Clock()\n    app = create_app(clock=clock, rng=random.Random(7))\n    return SimpleNamespace(app=app, client=app.test_client(), clock=clock, outbox=app.config[\"OUTBOX\"])\n\n\ndef issue(env, email=\"asha@example.com\"):\n    \"\"\"Issue a code the way the service does (bypasses the HTTP request step) and return it.\"\"\"\n    env.app.config[\"RESET\"].issue(email)\n    return env.outbox[-1][\"code\"]\n\n\ndef confirm(env, code, email=\"asha@example.com\", password=\"brand-new-pass-1\"):\n    return env.client.post(\"/auth/reset/confirm\", json={\"email\": email, \"code\": code, \"new_password\": password})\n\n\ndef login(env, password, email=\"asha@example.com\"):\n    return env.client.post(\"/auth/login\", json={\"email\": email, \"password\": password})\n",
+   "tests/visible/test_visible.py": "\"\"\"The 7 tests the candidate sees.\"\"\"\nfrom conftest import confirm, issue, login  # noqa\n\n\ndef test_requesting_a_reset_emails_a_code_that_works(env):\n    assert env.client.post(\"/auth/reset/request\", json={\"email\": \"asha@example.com\"}).status_code == 202\n    assert len(env.outbox) == 1 and env.outbox[0][\"to\"] == \"asha@example.com\"\n    assert confirm(env, env.outbox[0][\"code\"]).status_code == 200\n\n\ndef test_code_expires_after_30_seconds(env):\n    code = issue(env)\n    env.clock.advance(31)\n    assert confirm(env, code).status_code == 400\n\n\ndef test_new_password_is_saved(env):\n    assert confirm(env, issue(env), password=\"brand-new-pass-1\").status_code == 200\n    assert login(env, \"brand-new-pass-1\").status_code == 200\n\n\ndef test_email_case_does_not_matter_when_confirming(env):\n    assert confirm(env, issue(env), email=\"  ASHA@Example.com \").status_code == 200\n\n\ndef test_a_code_works_only_once(env):\n    code = issue(env)\n    assert confirm(env, code).status_code == 200\n    assert confirm(env, code, password=\"another-pass-2\").status_code == 400\n\n\ndef test_five_wrong_codes_lock_the_code(env):\n    code = issue(env)\n    wrong = \"000000\" if code != \"000000\" else \"111111\"\n    for _ in range(5):\n        assert confirm(env, wrong).status_code == 400\n    assert confirm(env, code).status_code == 429\n\n\ndef test_unknown_email_gets_the_same_answer(env):\n    r = env.client.post(\"/auth/reset/request\", json={\"email\": \"nobody@example.com\"})\n    assert r.status_code == 202 and env.outbox == []\n",
+   "README.md": "# Password reset — contract (source of truth)\n\nFlask service: `routes.py` → `services/reset_service.py` → `store.py`. Emails are matched **trimmed and case-insensitively** everywhere.\n\n| Route | Success | Errors |\n|---|---|---|\n| `POST /auth/login` `{email, password}` | 200 | 401 wrong email **or** password (same response for both) · 400 non-JSON |\n| `POST /auth/reset/request` `{email}` | **202** with the **same body whether or not the account exists**. For an existing account a new **6-digit code** (leading zeros kept, e.g. `000042`) is \"emailed\" (appended to `OUTBOX`); it **replaces** any earlier code and resets the attempt counter. | 400 email not a string, missing `@`, or > 254 chars |\n| `POST /auth/reset/confirm` `{email, code, new_password}` | 200; the new password is **saved** (old one stops working) and the code is **used up** | see rules |\n\nConfirm rules, checked in this order:\n1. `code` must be a string of exactly 6 ASCII digits (surrounding whitespace ignored) → else **400**, and it does **not** count as an attempt.\n2. `new_password`: 8+ characters and at most **72 bytes** UTF-8 → else **400**, code not used, no attempt counted.\n3. No code for that email, or already used → **400** `invalid or expired code` (same message as a wrong code; never reveal which).\n4. 5 wrong attempts already → **429** until a new code is requested.\n5. Valid for **30 seconds** after it was issued (exactly 30 s is still valid).\n6. Wrong code → **400**, counts as an attempt. Codes are compared in constant time and never echoed.\n\nNever 500 for client input. Run: `python run_tests.py`\n",
+   "TICKET.md": "# TICKET AUTH-517 — password reset is broken (P1)\nMake the failing tests pass without editing tests. README is the contract.\n- Users never receive a reset code.\n- Codes from yesterday still work.\n- Reset says success but the new password doesn't work.\n- Users who type their email with capitals can't finish the reset.\n- Security: a leaked code can be used again.\n- Security: codes can be brute-forced.\n"
+  },
+  "runner": {
+   "run_tests.py": "\"\"\"Runs pytest on tests/visible (+ tests/hidden if present); prints one @@RESULTS@@ JSON line. Honours SEED and ONLY.\"\"\"\nimport json, os, random, subprocess, sys, tempfile, xml.etree.ElementTree as ET\nids = []\nfor kind in (\"visible\", \"hidden\"):\n    d = os.path.join(\"tests\", kind)\n    if os.path.isdir(d):\n        out = subprocess.run([sys.executable, \"-m\", \"pytest\", \"--collect-only\", \"-q\", \"-p\", \"no:cacheprovider\", d], capture_output=True, text=True).stdout\n        ids += [l for l in out.splitlines() if \"::\" in l]\nif os.environ.get(\"ONLY\"):\n    want = os.environ[\"ONLY\"].split(\"::\", 1)[1]; ids = [i for i in ids if i.split(\"::\", 1)[1] == want]\nif os.environ.get(\"SEED\"):\n    random.Random(int(os.environ[\"SEED\"])).shuffle(ids)\nxml = tempfile.mktemp(suffix=\".xml\")\nsubprocess.run([sys.executable, \"-m\", \"pytest\", \"-q\", \"-p\", \"no:cacheprovider\", \"-p\", \"no:randomly\", f\"--junitxml={xml}\", *ids], capture_output=True, text=True)\nresults = []\ntry:\n    for tc in ET.parse(xml).getroot().iter(\"testcase\"):\n        kind = \"hidden\" if \"test_hidden\" in tc.get(\"classname\", \"\") else \"visible\"\n        name = tc.get(\"name\")\n        results.append({\"id\": f\"{kind}::{name}\", \"pass\": not any(ch.tag in (\"failure\", \"error\") for ch in tc)})\nexcept (FileNotFoundError, ET.ParseError):\n    pass\nprint(\"@@RESULTS@@\" + json.dumps({\"results\": results}))\n"
+  },
+  "grader": {
+   "run_tests.py": "\"\"\"Runs pytest on tests/visible (+ tests/hidden if present); prints one @@RESULTS@@ JSON line. Honours SEED and ONLY.\"\"\"\nimport json, os, random, subprocess, sys, tempfile, xml.etree.ElementTree as ET\nids = []\nfor kind in (\"visible\", \"hidden\"):\n    d = os.path.join(\"tests\", kind)\n    if os.path.isdir(d):\n        out = subprocess.run([sys.executable, \"-m\", \"pytest\", \"--collect-only\", \"-q\", \"-p\", \"no:cacheprovider\", d], capture_output=True, text=True).stdout\n        ids += [l for l in out.splitlines() if \"::\" in l]\nif os.environ.get(\"ONLY\"):\n    want = os.environ[\"ONLY\"].split(\"::\", 1)[1]; ids = [i for i in ids if i.split(\"::\", 1)[1] == want]\nif os.environ.get(\"SEED\"):\n    random.Random(int(os.environ[\"SEED\"])).shuffle(ids)\nxml = tempfile.mktemp(suffix=\".xml\")\nsubprocess.run([sys.executable, \"-m\", \"pytest\", \"-q\", \"-p\", \"no:cacheprovider\", \"-p\", \"no:randomly\", f\"--junitxml={xml}\", *ids], capture_output=True, text=True)\nresults = []\ntry:\n    for tc in ET.parse(xml).getroot().iter(\"testcase\"):\n        kind = \"hidden\" if \"test_hidden\" in tc.get(\"classname\", \"\") else \"visible\"\n        name = tc.get(\"name\")\n        results.append({\"id\": f\"{kind}::{name}\", \"pass\": not any(ch.tag in (\"failure\", \"error\") for ch in tc)})\nexcept (FileNotFoundError, ET.ParseError):\n    pass\nprint(\"@@RESULTS@@\" + json.dumps({\"results\": results}))\n"
+  },
+  "hidden": {
+   "tests/hidden/test_hidden.py": "\"\"\"Hidden edge cases: expiry boundaries, code format, attempts, enumeration, persistence, isolation.\"\"\"\nimport pytest\nfrom conftest import confirm, issue, login  # noqa\n\n\nclass FixedRng:\n    def __init__(self, *values):\n        self.values = list(values)\n    def randint(self, a, b):\n        return self.values.pop(0)\n\n\ndef test_codes_keep_leading_zeros(env):\n    env.app.config[\"RESET\"].rng = FixedRng(42)\n    assert issue(env) == \"000042\"\n    assert confirm(env, \"000042\").status_code == 200\n\n\n@pytest.mark.parametrize(\"value\", [0, 999_999, 7])\ndef test_code_edges_are_six_digits(env, value):\n    env.app.config[\"RESET\"].rng = FixedRng(value)\n    code = issue(env)\n    assert len(code) == 6 and code.isdigit() and int(code) == value\n\n\ndef test_exactly_30_seconds_is_still_valid(env):\n    code = issue(env); env.clock.advance(30)\n    assert confirm(env, code).status_code == 200\n\n\ndef test_30_point_001_seconds_is_expired(env):\n    code = issue(env); env.clock.advance(30.001)\n    assert confirm(env, code).status_code == 400\n\n\ndef test_expired_code_does_not_change_the_password(env):\n    code = issue(env); env.clock.advance(60); confirm(env, code)\n    assert login(env, \"old-password-1\").status_code == 200\n\n\ndef test_new_request_replaces_old_code_and_resets_attempts(env):\n    env.app.config[\"RESET\"].rng = FixedRng(111111, 222222)\n    old = issue(env)\n    for _ in range(5):\n        confirm(env, \"999999\")\n    new = issue(env)\n    assert confirm(env, old).status_code == 400\n    assert confirm(env, new).status_code == 200\n\n\ndef test_new_request_restarts_the_30_second_window(env):\n    issue(env); env.clock.advance(25)\n    code = issue(env); env.clock.advance(25)\n    assert confirm(env, code).status_code == 200\n\n\ndef test_sixth_attempt_is_429_even_with_wrong_code_and_lock_survives_time(env):\n    code = issue(env)\n    for _ in range(5):\n        confirm(env, \"999999\" if code != \"999999\" else \"888888\")\n    assert confirm(env, \"123456\").status_code == 429\n    env.clock.advance(5)\n    assert confirm(env, code).status_code == 429\n\n\ndef test_four_wrong_then_right_still_works(env):\n    code = issue(env)\n    for _ in range(4):\n        confirm(env, \"999999\" if code != \"999999\" else \"888888\")\n    assert confirm(env, code).status_code == 200\n\n\ndef test_invalid_password_does_not_use_up_an_attempt_or_the_code(env):\n    code = issue(env)\n    for _ in range(6):\n        assert confirm(env, code, password=\"short\").status_code == 400\n    assert confirm(env, code).status_code == 200\n\n\n@pytest.mark.parametrize(\"code\", [123456, None, \"\", \"12345\", \"1234567\", \"12 3456\", \"abcdef\", \"１２３４５６\", \"١٢٣٤٥٦\", \"12345a\", [\"123456\"]])\ndef test_malformed_codes_are_400_and_do_not_count(env, code):\n    good = issue(env)\n    assert confirm(env, code).status_code == 400\n    for _ in range(4):\n        confirm(env, code)\n    assert confirm(env, good).status_code == 200\n\n\ndef test_surrounding_whitespace_in_code_is_ignored(env):\n    assert confirm(env, \"  \" + issue(env) + \"\\n\").status_code == 200\n\n\n@pytest.mark.parametrize(\"pw,ok\", [(\"1234567\", False), (\"12345678\", True), (\"a\" * 72, True), (\"a\" * 73, False),\n                                   (\"😀\" * 18, True), (\"😀\" * 19, False), (\"राम\" * 8, True), (12345678, False), (None, False)])\ndef test_password_policy_counts_bytes(env, pw, ok):\n    assert (confirm(env, issue(env), password=pw).status_code == 200) is ok\n\n\ndef test_old_password_stops_working_and_new_one_works_with_any_email_case(env):\n    confirm(env, issue(env), password=\"brand-new-pass-1\")\n    assert login(env, \"old-password-1\").status_code == 401\n    assert login(env, \"brand-new-pass-1\", email=\" Asha@EXAMPLE.com\").status_code == 200\n\n\ndef test_one_users_code_cannot_reset_another(env):\n    code = issue(env, \"bilal@example.com\")\n    assert confirm(env, code, email=\"asha@example.com\").status_code == 400\n    assert login(env, \"old-password-1\").status_code == 200\n    assert login(env, \"bilal-pass-22\", email=\"bilal@example.com\").status_code == 200\n\n\ndef test_resetting_one_user_leaves_the_other_alone(env):\n    confirm(env, issue(env))\n    assert login(env, \"bilal-pass-22\", email=\"bilal@example.com\").status_code == 200\n\n\ndef test_unknown_email_confirm_looks_like_a_wrong_code(env):\n    r = confirm(env, \"123456\", email=\"ghost@example.com\")\n    assert r.status_code == 400 and r.get_json()[\"error\"] == \"invalid or expired code\"\n\n\ndef test_request_response_is_identical_for_known_and_unknown(env):\n    a = env.client.post(\"/auth/reset/request\", json={\"email\": \"asha@example.com\"})\n    b = env.client.post(\"/auth/reset/request\", json={\"email\": \"ghost@example.com\"})\n    assert (a.status_code, a.get_json()) == (b.status_code, b.get_json())\n\n\ndef test_request_normalises_email(env):\n    env.client.post(\"/auth/reset/request\", json={\"email\": \"  Asha@Example.COM \"})\n    assert env.outbox[-1][\"to\"] == \"asha@example.com\"\n\n\n@pytest.mark.parametrize(\"payload\", [None, \"x\", [], {}, {\"email\": 5}, {\"email\": \"\"}, {\"email\": \"no-at-sign\"}, {\"email\": \"a@\" + \"b\" * 260}])\ndef test_request_validation_is_400_not_500(env, payload):\n    r = env.client.post(\"/auth/reset/request\", json=payload) if payload is not None else env.client.post(\"/auth/reset/request\", data=\"nope\", content_type=\"text/plain\")\n    assert r.status_code == 400 and env.outbox == []\n\n\n@pytest.mark.parametrize(\"payload\", [{}, {\"email\": \"asha@example.com\"}, {\"code\": \"123456\"}, {\"email\": None, \"code\": \"123456\", \"new_password\": \"x\" * 10}])\ndef test_confirm_with_missing_fields_is_400(env, payload):\n    issue(env)\n    assert env.client.post(\"/auth/reset/confirm\", json=payload).status_code == 400\n\n\ndef test_confirm_non_json_is_400(env):\n    assert env.client.post(\"/auth/reset/confirm\", data=\"{bad\", content_type=\"application/json\").status_code == 400\n\n\n@pytest.mark.parametrize(\"payload\", [None, {\"email\": \"asha@example.com\"}, {\"email\": \"asha@example.com\", \"password\": 5}, {\"email\": 5, \"password\": \"x\"}])\ndef test_login_bad_input_is_400_or_401_never_500(env, payload):\n    r = env.client.post(\"/auth/login\", json=payload) if payload else env.client.post(\"/auth/login\", data=\"x\", content_type=\"text/plain\")\n    assert r.status_code in (400, 401)\n\n\ndef test_login_unknown_email_and_wrong_password_look_the_same(env):\n    a, b = login(env, \"nope\", email=\"ghost@example.com\"), login(env, \"wrong-password\")\n    assert (a.status_code, a.get_json()) == (b.status_code, b.get_json())\n\n\ndef test_errors_never_echo_the_real_code(env):\n    code = issue(env)\n    r = confirm(env, \"999999\" if code != \"999999\" else \"888888\")\n    assert code not in r.get_data(as_text=True)\n\n\ndef test_no_state_leaks_between_tests_part1(env):\n    confirm(env, issue(env), password=\"leaky-password\")\n\n\ndef test_no_state_leaks_between_tests_part2(env):\n    assert login(env, \"old-password-1\").status_code == 200 and env.outbox == []\n"
+  },
+  "map": {
+   "account-enumeration": {
+    "hidden": [
+     "hidden::test_request_response_is_identical_for_known_and_unknown"
+    ],
+    "inTicket": false,
+    "symptom": "(not reported)",
+    "visible": [
+     "visible::test_unknown_email_gets_the_same_answer"
+    ]
+   },
+   "attempts-not-counted": {
+    "hidden": [
+     "hidden::test_sixth_attempt_is_429_even_with_wrong_code_and_lock_survives_time"
+    ],
+    "inTicket": true,
+    "symptom": "Security: codes can be brute-forced",
+    "visible": [
+     "visible::test_five_wrong_codes_lock_the_code"
+    ]
+   },
+   "code-never-issued": {
+    "hidden": [
+     "hidden::test_request_normalises_email"
+    ],
+    "inTicket": true,
+    "symptom": "Users never receive a reset code",
+    "visible": [
+     "visible::test_requesting_a_reset_emails_a_code_that_works"
+    ]
+   },
+   "code-reusable": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Security: a leaked code can be used again",
+    "visible": [
+     "visible::test_a_code_works_only_once"
+    ]
+   },
+   "email-case-confirm": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Users who type their email with capitals can't finish the reset",
+    "visible": [
+     "visible::test_email_case_does_not_matter_when_confirming"
+    ]
+   },
+   "expiry-units": {
+    "hidden": [
+     "hidden::test_30_point_001_seconds_is_expired",
+     "hidden::test_expired_code_does_not_change_the_password"
+    ],
+    "inTicket": true,
+    "symptom": "Codes from yesterday still work",
+    "visible": [
+     "visible::test_code_expires_after_30_seconds"
+    ]
+   },
+   "password-not-saved": {
+    "hidden": [
+     "hidden::test_old_password_stops_working_and_new_one_works_with_any_email_case"
+    ],
+    "inTicket": true,
+    "symptom": "Reset says success but the new password doesn't work",
+    "visible": [
+     "visible::test_new_password_is_saved"
+    ]
+   }
+  },
+  "tests": {
+   "hidden": [
+    "hidden::test_30_point_001_seconds_is_expired",
+    "hidden::test_code_edges_are_six_digits[0]",
+    "hidden::test_code_edges_are_six_digits[7]",
+    "hidden::test_code_edges_are_six_digits[999999]",
+    "hidden::test_codes_keep_leading_zeros",
+    "hidden::test_confirm_non_json_is_400",
+    "hidden::test_confirm_with_missing_fields_is_400[payload0]",
+    "hidden::test_confirm_with_missing_fields_is_400[payload1]",
+    "hidden::test_confirm_with_missing_fields_is_400[payload2]",
+    "hidden::test_confirm_with_missing_fields_is_400[payload3]",
+    "hidden::test_errors_never_echo_the_real_code",
+    "hidden::test_exactly_30_seconds_is_still_valid",
+    "hidden::test_expired_code_does_not_change_the_password",
+    "hidden::test_four_wrong_then_right_still_works",
+    "hidden::test_invalid_password_does_not_use_up_an_attempt_or_the_code",
+    "hidden::test_login_bad_input_is_400_or_401_never_500[None]",
+    "hidden::test_login_bad_input_is_400_or_401_never_500[payload1]",
+    "hidden::test_login_bad_input_is_400_or_401_never_500[payload2]",
+    "hidden::test_login_bad_input_is_400_or_401_never_500[payload3]",
+    "hidden::test_login_unknown_email_and_wrong_password_look_the_same",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[12 3456]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[1234567]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[123456]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[12345]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[12345a]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[None]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[\\u0661\\u0662\\u0663\\u0664\\u0665\\u0666]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[\\uff11\\uff12\\uff13\\uff14\\uff15\\uff16]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[abcdef]",
+    "hidden::test_malformed_codes_are_400_and_do_not_count[code10]",
+    "hidden::test_new_request_replaces_old_code_and_resets_attempts",
+    "hidden::test_new_request_restarts_the_30_second_window",
+    "hidden::test_no_state_leaks_between_tests_part1",
+    "hidden::test_no_state_leaks_between_tests_part2",
+    "hidden::test_old_password_stops_working_and_new_one_works_with_any_email_case",
+    "hidden::test_one_users_code_cannot_reset_another",
+    "hidden::test_password_policy_counts_bytes[1234567-False]",
+    "hidden::test_password_policy_counts_bytes[12345678-False]",
+    "hidden::test_password_policy_counts_bytes[12345678-True]",
+    "hidden::test_password_policy_counts_bytes[None-False]",
+    "hidden::test_password_policy_counts_bytes[\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600-True]",
+    "hidden::test_password_policy_counts_bytes[\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600\\U0001f600-False]",
+    "hidden::test_password_policy_counts_bytes[\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e\\u0930\\u093e\\u092e-True]",
+    "hidden::test_password_policy_counts_bytes[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-True]",
+    "hidden::test_password_policy_counts_bytes[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-False]",
+    "hidden::test_request_normalises_email",
+    "hidden::test_request_response_is_identical_for_known_and_unknown",
+    "hidden::test_request_validation_is_400_not_500[None]",
+    "hidden::test_request_validation_is_400_not_500[payload2]",
+    "hidden::test_request_validation_is_400_not_500[payload3]",
+    "hidden::test_request_validation_is_400_not_500[payload4]",
+    "hidden::test_request_validation_is_400_not_500[payload5]",
+    "hidden::test_request_validation_is_400_not_500[payload6]",
+    "hidden::test_request_validation_is_400_not_500[payload7]",
+    "hidden::test_request_validation_is_400_not_500[x]",
+    "hidden::test_resetting_one_user_leaves_the_other_alone",
+    "hidden::test_sixth_attempt_is_429_even_with_wrong_code_and_lock_survives_time",
+    "hidden::test_surrounding_whitespace_in_code_is_ignored",
+    "hidden::test_unknown_email_confirm_looks_like_a_wrong_code"
+   ],
+   "visible": [
+    "visible::test_a_code_works_only_once",
+    "visible::test_code_expires_after_30_seconds",
+    "visible::test_email_case_does_not_matter_when_confirming",
+    "visible::test_five_wrong_codes_lock_the_code",
+    "visible::test_new_password_is_saved",
+    "visible::test_requesting_a_reset_emails_a_code_that_works",
+    "visible::test_unknown_email_gets_the_same_answer"
+   ]
+  },
+  "fixes": [
+   "self.issue(email)",
+   "if self.clock() - entry[\"generated_at\"] > EXPIRY_SECONDS:",
+   "user = self.store.users[email]",
+   "entry[\"used\"] = True",
+   "entry[\"attempts\"] += 1"
+  ]
+ },
+ "tickets-java": {
+  "meta": {
+   "slug": "tickets-java",
+   "title": "Support desk: tickets, replies & roles",
+   "stack": "java",
+   "minutes": 60,
+   "visibleTests": 7,
+   "hiddenTests": 33,
+   "scoring": {
+    "visibleWeight": 0.6,
+    "hiddenWeight": 0.3,
+    "processWeight": 0.1,
+    "partialCredit": true
+   },
+   "bugs": [
+    {
+     "id": "ticket-not-saved",
+     "kind": "New tickets disappear right after they are created",
+     "inTicket": true
+    },
+    {
+     "id": "reply-on-copy",
+     "kind": "Replies say success but never show up on the ticket",
+     "inTicket": true
+    },
+    {
+     "id": "customer-sees-all",
+     "kind": "Security: customers can see other customers' tickets in their list",
+     "inTicket": true
+    },
+    {
+     "id": "role-string-identity",
+     "kind": "Agents get 'not found' on customer tickets",
+     "inTicket": true
+    },
+    {
+     "id": "reply-null-check",
+     "kind": "Sending an empty reply crashes the server",
+     "inTicket": true
+    },
+    {
+     "id": "closed-not-final",
+     "kind": "Closed tickets can still be changed (audit log full of \"closed\" events)",
+     "inTicket": true
+    },
+    {
+     "id": "customer-status-rule",
+     "kind": "(not reported)",
+     "inTicket": false
+    }
+   ]
+  },
+  "candidate": {
+   "src/ApiException.java": "class ApiException extends RuntimeException {\n    final int status;\n    ApiException(int status, String message) { super(message); this.status = status; }\n}\n",
+   "src/Ticket.java": "import java.util.ArrayList;\nimport java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\n\nclass Ticket {\n    final long id;\n    final String ownerId;\n    final String subject;\n    String status = \"OPEN\";\n    String assigneeId;\n    final List<Map<String, Object>> replies = new ArrayList<>();\n\n    Ticket(long id, String ownerId, String subject) { this.id = id; this.ownerId = ownerId; this.subject = subject; }\n\n    synchronized Map<String, Object> toMap() {\n        Map<String, Object> m = new LinkedHashMap<>();\n        m.put(\"id\", id); m.put(\"ownerId\", ownerId); m.put(\"subject\", subject); m.put(\"status\", status);\n        m.put(\"assigneeId\", assigneeId);\n        synchronized (replies) { m.put(\"replies\", List.copyOf(replies)); }\n        return m;\n    }\n}\n",
+   "src/TicketController.java": "import java.util.List;\nimport java.util.Map;\n\n/** Spring-style controller: authenticates, validates input, maps exceptions to status codes. Never 500 for client input. */\nclass TicketController {\n    record Response(int status, Object body) {}\n    interface Body { Response run(); }\n\n    private final TicketService service;\n    private final UserDirectory users;\n    TicketController(TicketService service, UserDirectory users) { this.service = service; this.users = users; }\n\n    Response createTicket(String userId, Map<String, Object> body) {\n        return handle(() -> {\n            User u = auth(userId);\n            String subject = text(body, \"subject\", 120);\n            return new Response(201, service.create(u, subject).toMap());\n        });\n    }\n\n    Response getTicket(String userId, String id) {\n        return handle(() -> new Response(200, service.visible(auth(userId), parseId(id)).toMap()));\n    }\n\n    Response listTickets(String userId, String status) {\n        return handle(() -> {\n            User u = auth(userId);\n            String s = status == null ? null : status.trim().toUpperCase();\n            if (s != null && !TicketService.STATUSES.contains(s)) throw new ApiException(400, \"unknown status\");\n            List<Map<String, Object>> rows = service.list(u, s).stream().map(Ticket::toMap).toList();\n            return new Response(200, rows);\n        });\n    }\n\n    Response reply(String userId, String id, Map<String, Object> body) {\n        return handle(() -> {\n            User u = auth(userId);\n            long ticketId = parseId(id);\n            String message = ((String) body.get(\"message\")).strip();\n            return new Response(201, service.reply(u, ticketId, message));\n        });\n    }\n\n    Response changeStatus(String userId, String id, Map<String, Object> body) {\n        return handle(() -> {\n            User u = auth(userId);\n            long ticketId = parseId(id);\n            String to = text(body, \"status\", 20).toUpperCase();\n            if (!TicketService.STATUSES.contains(to)) throw new ApiException(400, \"unknown status\");\n            return new Response(200, service.changeStatus(u, ticketId, to).toMap());\n        });\n    }\n\n    Response assign(String userId, String id, Map<String, Object> body) {\n        return handle(() -> {\n            User u = auth(userId);\n            long ticketId = parseId(id);\n            return new Response(200, service.assign(u, ticketId, text(body, \"agentId\", 64)).toMap());\n        });\n    }\n\n    private User auth(String userId) {\n        User u = users.find(userId);\n        if (u == null) throw new ApiException(401, \"sign in required\");\n        return u;\n    }\n\n    static long parseId(String raw) {\n        try {\n            long v = Long.parseLong(raw == null ? \"\" : raw.trim());\n            if (v < 1) throw new ApiException(404, \"ticket not found\");\n            return v;\n        } catch (NumberFormatException e) { throw new ApiException(404, \"ticket not found\"); }\n    }\n\n    /** Required string field: trimmed, non-blank, at most `max` characters. */\n    static String text(Map<String, Object> body, String field, int max) {\n        if (body == null) throw new ApiException(400, \"body required\");\n        Object raw = body.get(field);\n        if (!(raw instanceof String s) || s.isBlank()) throw new ApiException(400, field + \" is required\");\n        String v = s.strip();\n        if (v.length() > max) throw new ApiException(400, field + \" is too long\");\n        return v;\n    }\n\n    private Response handle(Body b) {\n        try { return b.run(); }\n        catch (ApiException e) { return new Response(e.status, Map.of(\"error\", e.getMessage())); }\n        catch (RuntimeException e) { return new Response(500, Map.of(\"error\", \"internal error\")); }\n    }\n}\n",
+   "src/TicketRepository.java": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.TreeMap;\n\n/** In-memory \"JPA repository\". Ids start at 1 and are never reused. */\nclass TicketRepository {\n    private final Map<Long, Ticket> rows = new TreeMap<>();\n    private long next = 1;\n\n    synchronized long nextId() { return next++; }\n    synchronized Ticket save(Ticket t) { rows.put(t.id, t); return t; }\n    synchronized Ticket findById(long id) { return rows.get(id); }\n    synchronized List<Ticket> findAll() { return new ArrayList<>(rows.values()); }\n}\n",
+   "src/TicketService.java": "import java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.Set;\n\nclass TicketService {\n    static final Set<String> STATUSES = Set.of(\"OPEN\", \"IN_PROGRESS\", \"RESOLVED\", \"CLOSED\");\n    private final TicketRepository repo;\n    private final UserDirectory users;\n\n    TicketService(TicketRepository repo, UserDirectory users) { this.repo = repo; this.users = users; }\n\n    static boolean isAdmin(User u) { return \"ADMIN\".equals(u.role()); }\n    static boolean isStaff(User u) { return u.role() == \"AGENT\" || isAdmin(u); }\n\n    synchronized Ticket create(User u, String subject) {\n        Ticket t = new Ticket(repo.nextId(), u.id(), subject);\n        return t;\n    }\n\n    /** Customers only ever see their own tickets; anything else is \"not found\", never \"forbidden\". */\n    Ticket visible(User u, long id) {\n        Ticket t = repo.findById(id);\n        if (t == null || (!isStaff(u) && !t.ownerId.equals(u.id()))) throw new ApiException(404, \"ticket not found\");\n        return t;\n    }\n\n    List<Ticket> list(User u, String status) {\n        return repo.findAll().stream()\n            .filter(t -> status == null || t.status.equals(status))\n            .toList();\n    }\n\n    synchronized Map<String, Object> reply(User u, long id, String message) {\n        Ticket t = visible(u, id);\n        if (t.status.equals(\"CLOSED\")) throw new ApiException(409, \"ticket is closed\");\n        Map<String, Object> r = new LinkedHashMap<>();\n        r.put(\"authorId\", u.id()); r.put(\"message\", message);\n        new java.util.ArrayList<>(t.replies).add(r);\n        return r;\n    }\n\n    synchronized Ticket changeStatus(User u, long id, String to) {\n        Ticket t = visible(u, id);\n        String from = t.status;\n        boolean ok = to.equals(\"CLOSED\")\n            || (from.equals(\"OPEN\") && to.equals(\"IN_PROGRESS\"))\n            || (from.equals(\"IN_PROGRESS\") && (to.equals(\"RESOLVED\") || to.equals(\"OPEN\")))\n            || (from.equals(\"RESOLVED\") && to.equals(\"OPEN\"));\n        if (!ok) throw new ApiException(409, \"cannot move \" + from + \" to \" + to);\n        t.status = to;\n        return t;\n    }\n\n    synchronized Ticket assign(User u, long id, String agentId) {\n        if (!isAdmin(u)) throw new ApiException(403, \"only admins assign tickets\");\n        Ticket t = visible(u, id);\n        User agent = users.find(agentId);\n        if (agent == null || !\"AGENT\".equals(agent.role())) throw new ApiException(400, \"assignee must be an agent\");\n        if (t.status.equals(\"CLOSED\")) throw new ApiException(409, \"ticket is closed\");\n        t.assigneeId = agent.id();\n        return t;\n    }\n}\n",
+   "src/User.java": "record User(String id, String role) {}\n",
+   "src/UserDirectory.java": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\n/** Users and roles, loaded from config (lower-case in the config file, upper-cased on load). */\nclass UserDirectory {\n    private final Map<String, User> users = new LinkedHashMap<>();\n\n    static UserDirectory seeded() {\n        UserDirectory d = new UserDirectory();\n        String[][] config = {{\"c1\", \"customer\"}, {\"c2\", \"customer\"}, {\"a1\", \"agent\"}, {\"a2\", \"agent\"}, {\"admin\", \"admin\"}};\n        for (String[] row : config) d.users.put(row[0], new User(row[0], row[1].toUpperCase()));\n        return d;\n    }\n\n    User find(String id) { return id == null ? null : users.get(id.trim()); }\n}\n",
+   "tests/visible/VisibleTests.java": "import java.util.*;\n\npublic class VisibleTests {\n    static void eq(Object exp, Object act) { if (!Objects.equals(exp, act)) throw new AssertionError(\"expected \" + exp + \" but was \" + act); }\n    static Map<String, Object> m(Object... kv) { Map<String, Object> x = new HashMap<>(); for (int i = 0; i < kv.length; i += 2) x.put((String) kv[i], kv[i + 1]); return x; }\n    @SuppressWarnings(\"unchecked\") static Map<String, Object> body(TicketController.Response r) { return (Map<String, Object>) r.body(); }\n    @SuppressWarnings(\"unchecked\") static List<Map<String, Object>> rows(TicketController.Response r) { return (List<Map<String, Object>>) r.body(); }\n\n    public static void createdTicketCanBeFetched(TestRunner.Api a) {\n        TicketController.Response r = a.c.createTicket(\"c1\", m(\"subject\", \"Refund not received\"));\n        eq(201, r.status());\n        eq(200, a.c.getTicket(\"c1\", String.valueOf(body(r).get(\"id\"))).status());\n    }\n\n    public static void replyIsSavedOnTheTicket(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"Login loop\");\n        eq(201, a.c.reply(\"c1\", String.valueOf(id), m(\"message\", \"Still happening\")).status());\n        eq(1, ((List<?>) body(a.c.getTicket(\"c1\", String.valueOf(id))).get(\"replies\")).size());\n    }\n\n    public static void customerListsOnlyOwnTickets(TestRunner.Api a) {\n        a.seed(\"c1\", \"Mine\"); a.seed(\"c2\", \"Theirs\");\n        List<Map<String, Object>> list = rows(a.c.listTickets(\"c1\", null));\n        eq(1, list.size()); eq(\"c1\", list.get(0).get(\"ownerId\"));\n    }\n\n    public static void agentCanOpenAnyTicket(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"Card declined\");\n        eq(200, a.c.getTicket(\"a1\", String.valueOf(id)).status());\n    }\n\n    public static void replyWithoutMessageIs400(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"Help\");\n        eq(400, a.c.reply(\"c1\", String.valueOf(id), m()).status());\n    }\n\n    public static void closedTicketIsFinal(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"Done\");\n        eq(200, a.c.changeStatus(\"admin\", String.valueOf(id), m(\"status\", \"CLOSED\")).status());\n        eq(409, a.c.changeStatus(\"admin\", String.valueOf(id), m(\"status\", \"OPEN\")).status());\n        eq(409, a.c.changeStatus(\"admin\", String.valueOf(id), m(\"status\", \"CLOSED\")).status());\n    }\n\n    public static void customerCannotResolveOwnTicket(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"Self-service\");\n        eq(403, a.c.changeStatus(\"c1\", String.valueOf(id), m(\"status\", \"RESOLVED\")).status());\n    }\n}\n",
+   "README.md": "# Support desk — contract (source of truth)\nPlain Java 17 shaped like Spring Boot: `TicketController` (auth + validation → status codes) → `TicketService` (rules) → `TicketRepository` (storage). Users and roles come from `UserDirectory` (`CUSTOMER`, `AGENT`, `ADMIN`).\n\nEvery call takes the caller's user id first; unknown/blank → **401**. Ids that are not positive integers → **404**.\n\n| Call | Success | Errors |\n|---|---|---|\n| `createTicket(user, {subject})` | **201** `{id, ownerId, subject, status:\"OPEN\", assigneeId:null, replies:[]}`; subject trimmed, 1..120 chars. Client can't set id/owner/status. Any role may create. | 400 |\n| `getTicket(user, id)` | 200 | **404** unknown **or not visible** (identical response) |\n| `listTickets(user, status?)` | 200, ordered by id. **Customers see only their own**; agents and admins see all. `status` filter is case-insensitive and trimmed. | 400 unknown status |\n| `reply(user, id, {message})` | **201** `{authorId, message}` (trimmed, 1..2000 chars), stored on the ticket. Owner, agents and admins may reply. | 400 missing/blank/non-string/too long · 404 not visible · **409** ticket CLOSED |\n| `changeStatus(user, id, {status})` | 200. Staff: OPEN→IN_PROGRESS, IN_PROGRESS→RESOLVED/OPEN, RESOLVED→OPEN, any→CLOSED. **Customers may only CLOSE their own tickets** (else 403). **CLOSED is final for everyone.** | 400 unknown status · 403 · 404 · 409 illegal move / closed |\n| `assign(user, id, {agentId})` | 200 — **admins only**; assignee must be an AGENT | 403 · 400 not an agent · 404 · 409 closed |\n\nThread-safe; never 500 for client input; error bodies never contain exception names. Run: `sh run.sh`\n",
+   "TICKET.md": "# TICKET SD-4410 — support desk regressions after the \"roles\" refactor\nMake the failing tests pass without editing tests. README is the contract.\n- New tickets disappear right after they are created.\n- Replies say success but never show up on the ticket.\n- Security: customers can see other customers' tickets in their list.\n- Agents get \"not found\" on customer tickets.\n- Sending an empty reply crashes the server.\n- Closed tickets can still be changed (audit log full of \"closed\" events).\n"
+  },
+  "runner": {
+   "run.sh": "#!/bin/sh\n# Compile app + runner + whatever tests exist, then run. A compile error prints an empty result set (= all fail).\nrm -rf out && mkdir out\nif ! javac -d out src/*.java runner/*.java $(find tests -name '*.java') 2> out/compile.log; then\n  cat out/compile.log; echo '@@RESULTS@@{\"results\":[]}'; exit 0\nfi\nexec java -cp out TestRunner\n",
+   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final TicketRepository repo = new TicketRepository();\n        public final UserDirectory users = UserDirectory.seeded();\n        public final TicketController c = new TicketController(new TicketService(repo, users), users);\n        /** Test fixture: puts a ticket straight into the repository (bypasses the create endpoint). */\n        public long seed(String ownerId, String subject) { return repo.save(new Ticket(repo.nextId(), ownerId, subject)).id; }\n    }\n    public static void main(String[] args) throws Exception {\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && Modifier.isPublic(m.getModifiers()) && !m.isSynthetic() && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        System.out.println(\"@@RESULTS@@\" + json.append(\"]}\"));\n    }\n}\n"
+  },
+  "grader": {
+   "run.sh": "#!/bin/sh\n# Compile app + runner + whatever tests exist, then run. A compile error prints an empty result set (= all fail).\nrm -rf out && mkdir out\nif ! javac -d out src/*.java runner/*.java $(find tests -name '*.java') 2> out/compile.log; then\n  cat out/compile.log; echo '@@RESULTS@@{\"results\":[]}'; exit 0\nfi\nexec java -cp out TestRunner\n",
+   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final TicketRepository repo = new TicketRepository();\n        public final UserDirectory users = UserDirectory.seeded();\n        public final TicketController c = new TicketController(new TicketService(repo, users), users);\n        /** Test fixture: puts a ticket straight into the repository (bypasses the create endpoint). */\n        public long seed(String ownerId, String subject) { return repo.save(new Ticket(repo.nextId(), ownerId, subject)).id; }\n    }\n    public static void main(String[] args) throws Exception {\n        final String __m = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine().trim();\n        final java.io.PrintStream __out = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true);\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && Modifier.isPublic(m.getModifiers()) && !m.isSynthetic() && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        __out.println(\"\\n@@\" + __m + \"@@\" + json.append(\"]}\") + \"@@END@@\"); __out.flush();\n    }\n}\n"
+  },
+  "hidden": {
+   "tests/hidden/HiddenTests.java": "import java.util.*;\nimport java.util.concurrent.*;\n\npublic class HiddenTests {\n    static void eq(Object exp, Object act) { VisibleTests.eq(exp, act); }\n    static Map<String, Object> m(Object... kv) { return VisibleTests.m(kv); }\n    static Map<String, Object> body(TicketController.Response r) { return VisibleTests.body(r); }\n    static List<Map<String, Object>> rows(TicketController.Response r) { return VisibleTests.rows(r); }\n    static String s(long id) { return String.valueOf(id); }\n    static String status(TestRunner.Api a, long id) { return (String) body(a.c.getTicket(\"admin\", s(id))).get(\"status\"); }\n\n    // --- authentication ---\n    public static void unknownOrMissingUserIs401Everywhere(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        for (String u : new String[]{null, \"\", \"  \", \"ghost\", \"C1\"}) {\n            eq(401, a.c.createTicket(u, m(\"subject\", \"s\")).status());\n            eq(401, a.c.getTicket(u, s(id)).status());\n            eq(401, a.c.listTickets(u, null).status());\n            eq(401, a.c.reply(u, s(id), m(\"message\", \"m\")).status());\n            eq(401, a.c.changeStatus(u, s(id), m(\"status\", \"CLOSED\")).status());\n            eq(401, a.c.assign(u, s(id), m(\"agentId\", \"a1\")).status());\n        }\n    }\n    public static void userIdIsTrimmed(TestRunner.Api a) { eq(200, a.c.listTickets(\" c1 \", null).status()); }\n\n    // --- create ---\n    public static void createValidation(TestRunner.Api a) {\n        eq(400, a.c.createTicket(\"c1\", null).status());\n        for (Object subj : new Object[]{null, \"\", \"   \", \"\\n\\t\", 5, \"x\".repeat(121)}) eq(400, a.c.createTicket(\"c1\", m(\"subject\", subj)).status());\n        eq(0, rows(a.c.listTickets(\"admin\", null)).size());\n    }\n    public static void createTrimsAndDefaults(TestRunner.Api a) {\n        Map<String, Object> t = body(a.c.createTicket(\"c1\", m(\"subject\", \"  Broken app  \", \"status\", \"CLOSED\", \"ownerId\", \"c2\", \"id\", 99)));\n        eq(\"Broken app\", t.get(\"subject\")); eq(\"OPEN\", t.get(\"status\")); eq(\"c1\", t.get(\"ownerId\")); eq(1L, t.get(\"id\")); eq(null, t.get(\"assigneeId\"));\n    }\n    public static void exactly120CharsIsAllowed(TestRunner.Api a) { eq(201, a.c.createTicket(\"c1\", m(\"subject\", \"x\".repeat(120))).status()); }\n    public static void staffCanCreateTicketsToo(TestRunner.Api a) { eq(201, a.c.createTicket(\"a1\", m(\"subject\", \"internal\")).status()); }\n    public static void idsIncreaseAndAreNeverReused(TestRunner.Api a) {\n        long x = (Long) body(a.c.createTicket(\"c1\", m(\"subject\", \"a\"))).get(\"id\");\n        long y = (Long) body(a.c.createTicket(\"c2\", m(\"subject\", \"b\"))).get(\"id\");\n        if (y <= x) throw new AssertionError(\"ids must increase\");\n    }\n\n    // --- visibility (IDOR) ---\n    public static void customerCannotSeeOthersTicket(TestRunner.Api a) {\n        long id = a.seed(\"c2\", \"private\");\n        eq(404, a.c.getTicket(\"c1\", s(id)).status());\n        eq(404, a.c.reply(\"c1\", s(id), m(\"message\", \"hi\")).status());\n        eq(404, a.c.changeStatus(\"c1\", s(id), m(\"status\", \"CLOSED\")).status());\n        eq(\"OPEN\", status(a, id));\n    }\n    public static void notVisibleAndMissingLookTheSame(TestRunner.Api a) {\n        long id = a.seed(\"c2\", \"private\");\n        eq(a.c.getTicket(\"c1\", s(id)).body(), a.c.getTicket(\"c1\", \"999\").body());\n    }\n    public static void malformedIdsAre404(TestRunner.Api a) {\n        for (String id : new String[]{null, \"\", \"abc\", \"0\", \"-1\", \"1.5\", \"99999999999999999999\", \" 7 \"}) eq(404, a.c.getTicket(\"admin\", id).status());\n    }\n    public static void allStaffSeeEverything(TestRunner.Api a) {\n        a.seed(\"c1\", \"a\"); a.seed(\"c2\", \"b\");\n        for (String u : new String[]{\"a1\", \"a2\", \"admin\"}) eq(2, rows(a.c.listTickets(u, null)).size());\n    }\n    public static void listFilterAndValidation(TestRunner.Api a) {\n        long x = a.seed(\"c1\", \"a\"); a.seed(\"c1\", \"b\");\n        a.c.changeStatus(\"a1\", s(x), m(\"status\", \"IN_PROGRESS\"));\n        eq(1, rows(a.c.listTickets(\"c1\", \"in_progress\")).size());\n        eq(1, rows(a.c.listTickets(\"c1\", \" OPEN \")).size());\n        eq(400, a.c.listTickets(\"c1\", \"DONE\").status());\n        eq(400, a.c.listTickets(\"c1\", \"\").status());\n    }\n    public static void listIsOrderedById(TestRunner.Api a) {\n        for (int i = 0; i < 5; i++) a.seed(i % 2 == 0 ? \"c1\" : \"c2\", \"t\" + i);\n        List<Long> ids = rows(a.c.listTickets(\"admin\", null)).stream().map(r -> (Long) r.get(\"id\")).toList();\n        eq(List.of(1L, 2L, 3L, 4L, 5L), ids);\n    }\n    public static void emptyListIsEmptyArrayNot404(TestRunner.Api a) { eq(200, a.c.listTickets(\"c1\", null).status()); eq(0, rows(a.c.listTickets(\"c1\", null)).size()); }\n\n    // --- replies ---\n    public static void replyValidation(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        eq(400, a.c.reply(\"c1\", s(id), null).status());\n        for (Object msg : new Object[]{null, \"\", \"   \", 42, List.of(\"hi\"), \"y\".repeat(2001)}) eq(400, a.c.reply(\"c1\", s(id), m(\"message\", msg)).status());\n        eq(0, ((List<?>) body(a.c.getTicket(\"c1\", s(id))).get(\"replies\")).size());\n    }\n    public static void replyBoundaryAndTrim(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        eq(201, a.c.reply(\"c1\", s(id), m(\"message\", \"z\".repeat(2000))).status());\n        eq(\"hello\", body(a.c.reply(\"c1\", s(id), m(\"message\", \"  hello \\n\"))).get(\"message\"));\n    }\n    public static void staffCanReplyAndAuthorIsRecorded(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        a.c.reply(\"a2\", s(id), m(\"message\", \"On it\")); a.c.reply(\"c1\", s(id), m(\"message\", \"Thanks\"));\n        List<?> rs = (List<?>) body(a.c.getTicket(\"c1\", s(id))).get(\"replies\");\n        eq(2, rs.size()); eq(\"a2\", ((Map<?, ?>) rs.get(0)).get(\"authorId\")); eq(\"c1\", ((Map<?, ?>) rs.get(1)).get(\"authorId\"));\n    }\n    public static void cannotReplyToClosedTicket(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\"); a.c.changeStatus(\"c1\", s(id), m(\"status\", \"CLOSED\"));\n        eq(409, a.c.reply(\"c1\", s(id), m(\"message\", \"one more thing\")).status());\n        eq(409, a.c.reply(\"a1\", s(id), m(\"message\", \"staff too\")).status());\n    }\n    public static void returnedTicketCannotBeMutatedFromOutside(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\"); a.c.reply(\"c1\", s(id), m(\"message\", \"one\"));\n        Object replies = body(a.c.getTicket(\"c1\", s(id))).get(\"replies\");\n        try { ((List<Object>) replies).clear(); } catch (UnsupportedOperationException ignored) { }\n        eq(1, ((List<?>) body(a.c.getTicket(\"c1\", s(id))).get(\"replies\")).size());\n    }\n    public static void unicodeRepliesRoundTrip(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        eq(\"पैसा वापस नहीं आया 😟\", body(a.c.reply(\"c1\", s(id), m(\"message\", \"पैसा वापस नहीं आया 😟\"))).get(\"message\"));\n    }\n\n    // --- status machine ---\n    public static void fullStaffLifecycle(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        for (String to : new String[]{\"IN_PROGRESS\", \"RESOLVED\", \"OPEN\", \"IN_PROGRESS\", \"OPEN\", \"IN_PROGRESS\", \"RESOLVED\", \"CLOSED\"}) eq(200, a.c.changeStatus(\"a1\", s(id), m(\"status\", to)).status());\n        eq(\"CLOSED\", status(a, id));\n    }\n    public static void illegalTransitionsAre409AndChangeNothing(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        eq(409, a.c.changeStatus(\"a1\", s(id), m(\"status\", \"RESOLVED\")).status());\n        eq(409, a.c.changeStatus(\"a1\", s(id), m(\"status\", \"OPEN\")).status());\n        eq(\"OPEN\", status(a, id));\n    }\n    public static void closedIsTerminalForEveryone(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\"); a.c.changeStatus(\"a1\", s(id), m(\"status\", \"CLOSED\"));\n        for (String u : new String[]{\"c1\", \"a1\", \"admin\"}) for (String to : new String[]{\"OPEN\", \"IN_PROGRESS\", \"RESOLVED\", \"CLOSED\"}) eq(409, a.c.changeStatus(u, s(id), m(\"status\", to)).status());\n    }\n    public static void customerMayCloseOwnFromAnyOpenState(TestRunner.Api a) {\n        long x = a.seed(\"c1\", \"x\"), y = a.seed(\"c1\", \"y\");\n        a.c.changeStatus(\"a1\", s(y), m(\"status\", \"IN_PROGRESS\"));\n        eq(200, a.c.changeStatus(\"c1\", s(x), m(\"status\", \"closed\")).status());\n        eq(200, a.c.changeStatus(\"c1\", s(y), m(\"status\", \" Closed \")).status());\n    }\n    public static void customerCannotMoveToAnyOtherStatus(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        for (String to : new String[]{\"IN_PROGRESS\", \"RESOLVED\", \"OPEN\"}) eq(403, a.c.changeStatus(\"c1\", s(id), m(\"status\", to)).status());\n        eq(\"OPEN\", status(a, id));\n    }\n    public static void unknownStatusIs400(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        for (Object st : new Object[]{null, \"\", \"DONE\", 3, \"OPEN;DROP\"}) eq(400, a.c.changeStatus(\"a1\", s(id), m(\"status\", st)).status());\n        eq(400, a.c.changeStatus(\"a1\", s(id), null).status());\n    }\n\n    // --- assignment (admins only) ---\n    public static void adminAssignsAgents(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        eq(\"a2\", body(a.c.assign(\"admin\", s(id), m(\"agentId\", \" a2 \"))).get(\"assigneeId\"));\n        eq(\"a1\", body(a.c.assign(\"admin\", s(id), m(\"agentId\", \"a1\"))).get(\"assigneeId\"));\n    }\n    public static void onlyAdminsAssign(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        eq(403, a.c.assign(\"a1\", s(id), m(\"agentId\", \"a1\")).status());\n        eq(403, a.c.assign(\"c1\", s(id), m(\"agentId\", \"a1\")).status());\n        eq(null, body(a.c.getTicket(\"admin\", s(id))).get(\"assigneeId\"));\n    }\n    public static void assigneeMustBeAnAgent(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        for (Object who : new Object[]{\"c1\", \"admin\", \"ghost\", \"\", null, 7}) eq(400, a.c.assign(\"admin\", s(id), m(\"agentId\", who)).status());\n    }\n    public static void assignUnknownTicketIs404AndClosedIs409(TestRunner.Api a) {\n        eq(404, a.c.assign(\"admin\", \"42\", m(\"agentId\", \"a1\")).status());\n        long id = a.seed(\"c1\", \"x\"); a.c.changeStatus(\"admin\", s(id), m(\"status\", \"CLOSED\"));\n        eq(409, a.c.assign(\"admin\", s(id), m(\"agentId\", \"a1\")).status());\n    }\n\n    // --- robustness ---\n    public static void errorBodiesNeverLeakExceptions(TestRunner.Api a) {\n        long id = a.seed(\"c1\", \"x\");\n        for (TicketController.Response r : List.of(a.c.reply(\"c1\", s(id), m(\"message\", 5)), a.c.changeStatus(\"a1\", s(id), m(\"status\", 5)), a.c.createTicket(\"c1\", null)))\n            if (String.valueOf(r.body()).contains(\"Exception\")) throw new AssertionError(\"leaked: \" + r.body());\n    }\n    public static void concurrentRepliesAreAllKept(TestRunner.Api a) throws Exception {\n        long id = a.seed(\"c1\", \"busy\");\n        ExecutorService pool = Executors.newFixedThreadPool(8); List<Future<?>> fs = new ArrayList<>();\n        for (int i = 0; i < 200; i++) { final int k = i; fs.add(pool.submit(() -> a.c.reply(k % 2 == 0 ? \"c1\" : \"a1\", s(id), m(\"message\", \"m\" + k)))); }\n        for (Future<?> f : fs) f.get(); pool.shutdown();\n        eq(200, ((List<?>) body(a.c.getTicket(\"c1\", s(id))).get(\"replies\")).size());\n    }\n    public static void concurrentCreatesGetUniqueIds(TestRunner.Api a) throws Exception {\n        ExecutorService pool = Executors.newFixedThreadPool(8); List<Future<TicketController.Response>> fs = new ArrayList<>();\n        for (int i = 0; i < 200; i++) fs.add(pool.submit(() -> a.c.createTicket(\"c1\", m(\"subject\", \"s\"))));\n        Set<Object> ids = new HashSet<>(); for (Future<TicketController.Response> f : fs) ids.add(body(f.get()).get(\"id\")); pool.shutdown();\n        eq(200, ids.size());\n    }\n}\n"
+  },
+  "map": {
+   "closed-not-final": {
+    "hidden": [
+     "hidden::closedIsTerminalForEveryone"
+    ],
+    "inTicket": true,
+    "symptom": "Closed tickets can still be changed (audit log full of \"closed\" events)",
+    "visible": [
+     "visible::closedTicketIsFinal"
+    ]
+   },
+   "customer-sees-all": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "Security: customers can see other customers' tickets in their list",
+    "visible": [
+     "visible::customerListsOnlyOwnTickets"
+    ]
+   },
+   "customer-status-rule": {
+    "hidden": [
+     "hidden::customerCannotMoveToAnyOtherStatus"
+    ],
+    "inTicket": false,
+    "symptom": "(not reported)",
+    "visible": [
+     "visible::customerCannotResolveOwnTicket"
+    ]
+   },
+   "reply-null-check": {
+    "hidden": [
+     "hidden::replyValidation"
+    ],
+    "inTicket": true,
+    "symptom": "Sending an empty reply crashes the server",
+    "visible": [
+     "visible::replyWithoutMessageIs400"
+    ]
+   },
+   "reply-on-copy": {
+    "hidden": [
+     "hidden::concurrentRepliesAreAllKept",
+     "hidden::returnedTicketCannotBeMutatedFromOutside",
+     "hidden::staffCanReplyAndAuthorIsRecorded"
+    ],
+    "inTicket": true,
+    "symptom": "Replies say success but never show up on the ticket",
+    "visible": [
+     "visible::replyIsSavedOnTheTicket"
+    ]
+   },
+   "role-string-identity": {
+    "hidden": [
+     "hidden::allStaffSeeEverything",
+     "hidden::cannotReplyToClosedTicket",
+     "hidden::closedIsTerminalForEveryone",
+     "hidden::concurrentRepliesAreAllKept",
+     "hidden::fullStaffLifecycle",
+     "hidden::illegalTransitionsAre409AndChangeNothing",
+     "hidden::listFilterAndValidation",
+     "hidden::staffCanReplyAndAuthorIsRecorded"
+    ],
+    "inTicket": true,
+    "symptom": "Agents get 'not found' on customer tickets",
+    "visible": [
+     "visible::agentCanOpenAnyTicket"
+    ]
+   },
+   "ticket-not-saved": {
+    "hidden": [],
+    "inTicket": true,
+    "symptom": "New tickets disappear right after they are created",
+    "visible": [
+     "visible::createdTicketCanBeFetched"
+    ]
+   }
+  },
+  "tests": {
+   "hidden": [
+    "hidden::adminAssignsAgents",
+    "hidden::allStaffSeeEverything",
+    "hidden::assignUnknownTicketIs404AndClosedIs409",
+    "hidden::assigneeMustBeAnAgent",
+    "hidden::cannotReplyToClosedTicket",
+    "hidden::closedIsTerminalForEveryone",
+    "hidden::concurrentCreatesGetUniqueIds",
+    "hidden::concurrentRepliesAreAllKept",
+    "hidden::createTrimsAndDefaults",
+    "hidden::createValidation",
+    "hidden::customerCannotMoveToAnyOtherStatus",
+    "hidden::customerCannotSeeOthersTicket",
+    "hidden::customerMayCloseOwnFromAnyOpenState",
+    "hidden::emptyListIsEmptyArrayNot404",
+    "hidden::errorBodiesNeverLeakExceptions",
+    "hidden::exactly120CharsIsAllowed",
+    "hidden::fullStaffLifecycle",
+    "hidden::idsIncreaseAndAreNeverReused",
+    "hidden::illegalTransitionsAre409AndChangeNothing",
+    "hidden::listFilterAndValidation",
+    "hidden::listIsOrderedById",
+    "hidden::malformedIdsAre404",
+    "hidden::notVisibleAndMissingLookTheSame",
+    "hidden::onlyAdminsAssign",
+    "hidden::replyBoundaryAndTrim",
+    "hidden::replyValidation",
+    "hidden::returnedTicketCannotBeMutatedFromOutside",
+    "hidden::staffCanCreateTicketsToo",
+    "hidden::staffCanReplyAndAuthorIsRecorded",
+    "hidden::unicodeRepliesRoundTrip",
+    "hidden::unknownOrMissingUserIs401Everywhere",
+    "hidden::unknownStatusIs400",
+    "hidden::userIdIsTrimmed"
+   ],
+   "visible": [
+    "visible::agentCanOpenAnyTicket",
+    "visible::closedTicketIsFinal",
+    "visible::createdTicketCanBeFetched",
+    "visible::customerCannotResolveOwnTicket",
+    "visible::customerListsOnlyOwnTickets",
+    "visible::replyIsSavedOnTheTicket",
+    "visible::replyWithoutMessageIs400"
+   ]
+  },
+  "fixes": [
+   "return repo.save(t);",
+   "t.replies.add(r);",
+   ".filter(t -> isStaff(u) || t.ownerId.equals(u.id()))",
+   "static boolean isStaff(User u) { return \"AGENT\".equals(u.role()) || isAdmin(u); }",
+   "String message = text(body, \"message\", 2000);",
+   "if (from.equals(\"CLOSED\")) throw new ApiException(409, \"a closed ticket cannot change\");",
+   "if (!isStaff(u) && !to.equals(\"CLOSED\")) throw new ApiException(403, \"customers can only close their own tickets\");"
+  ]
+ },
  "wallet-java": {
   "meta": {
    "slug": "wallet-java",
@@ -496,11 +1158,11 @@ export const PACKS: Record<string, PackData> = {
   },
   "runner": {
    "run.sh": "#!/bin/sh\n# Compile app + runner + whatever tests exist, then run. A compile error prints an empty result set (= all fail).\nrm -rf out && mkdir out\nif ! javac -d out src/*.java runner/*.java $(find tests -name '*.java') 2> out/compile.log; then\n  cat out/compile.log; echo '@@RESULTS@@{\"results\":[]}'; exit 0\nfi\nexec java -cp out TestRunner\n",
-   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final WalletController c = new WalletController(new WalletService(new AccountRepository()));\n    }\n    public static void main(String[] args) throws Exception {\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        System.out.println(\"@@RESULTS@@\" + json.append(\"]}\"));\n    }\n}\n"
+   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final WalletController c = new WalletController(new WalletService(new AccountRepository()));\n    }\n    public static void main(String[] args) throws Exception {\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && Modifier.isPublic(m.getModifiers()) && !m.isSynthetic() && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        System.out.println(\"@@RESULTS@@\" + json.append(\"]}\"));\n    }\n}\n"
   },
   "grader": {
    "run.sh": "#!/bin/sh\n# Compile app + runner + whatever tests exist, then run. A compile error prints an empty result set (= all fail).\nrm -rf out && mkdir out\nif ! javac -d out src/*.java runner/*.java $(find tests -name '*.java') 2> out/compile.log; then\n  cat out/compile.log; echo '@@RESULTS@@{\"results\":[]}'; exit 0\nfi\nexec java -cp out TestRunner\n",
-   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final WalletController c = new WalletController(new WalletService(new AccountRepository()));\n    }\n    public static void main(String[] args) throws Exception {\n        final String __m = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine().trim();\n        final java.io.PrintStream __out = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true);\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        __out.println(\"\\n@@\" + __m + \"@@\" + json.append(\"]}\") + \"@@END@@\"); __out.flush();\n    }\n}\n"
+   "runner/TestRunner.java": "import java.lang.reflect.Method;\nimport java.lang.reflect.Modifier;\nimport java.util.*;\n\n/** Mini JUnit: every `public static void x(Api api)` in VisibleTests/HiddenTests is a test; fresh app per test. */\npublic class TestRunner {\n    public static class Api {\n        public final WalletController c = new WalletController(new WalletService(new AccountRepository()));\n    }\n    public static void main(String[] args) throws Exception {\n        final String __m = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)).readLine().trim();\n        final java.io.PrintStream __out = new java.io.PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true);\n        List<String[]> ids = new ArrayList<>(); Map<String, Method> methods = new HashMap<>();\n        for (String[] kc : new String[][]{{\"visible\", \"VisibleTests\"}, {\"hidden\", \"HiddenTests\"}}) {\n            Class<?> cls; try { cls = Class.forName(kc[1]); } catch (ClassNotFoundException e) { continue; }\n            Method[] ms = cls.getDeclaredMethods(); Arrays.sort(ms, Comparator.comparing(Method::getName));\n            for (Method m : ms) if (Modifier.isStatic(m.getModifiers()) && Modifier.isPublic(m.getModifiers()) && !m.isSynthetic() && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Api.class) {\n                String id = kc[0] + \"::\" + m.getName(); ids.add(new String[]{id}); methods.put(id, m);\n            }\n        }\n        List<String> order = new ArrayList<>(); for (String[] i : ids) order.add(i[0]);\n        String only = System.getenv(\"ONLY\"); if (only != null) order.retainAll(List.of(only));\n        String seed = System.getenv(\"SEED\"); if (seed != null) Collections.shuffle(order, new Random(Long.parseLong(seed)));\n        StringBuilder json = new StringBuilder(\"{\\\"results\\\":[\");\n        for (int i = 0; i < order.size(); i++) {\n            String id = order.get(i); boolean pass = true; String err = \"\";\n            try { methods.get(id).invoke(null, new Api()); }\n            catch (java.lang.reflect.InvocationTargetException e) { pass = false; err = String.valueOf(e.getCause()); }\n            System.out.println((pass ? \"PASS \" : \"FAIL \") + id + (err.isEmpty() ? \"\" : \"  - \" + err));\n            json.append(i == 0 ? \"\" : \",\").append(\"{\\\"id\\\":\\\"\").append(id).append(\"\\\",\\\"pass\\\":\").append(pass).append(\"}\");\n        }\n        __out.println(\"\\n@@\" + __m + \"@@\" + json.append(\"]}\") + \"@@END@@\"); __out.flush();\n    }\n}\n"
   },
   "hidden": {
    "tests/hidden/HiddenTests.java": "import java.math.BigDecimal;\nimport java.util.*;\nimport java.util.concurrent.*;\n\npublic class HiddenTests {\n    static void eq(Object exp, Object act) { VisibleTests.eq(exp, act); }\n    static Map<String, Object> m(Object... kv) { return VisibleTests.m(kv); }\n    static long acct(TestRunner.Api a, String bal) { return VisibleTests.acct(a, bal); }\n    static String bal(TestRunner.Api a, long id) { return VisibleTests.bal(a, id); }\n    static int tx(TestRunner.Api a, Object from, Object to, Object amt) { return a.c.transfer(m(\"from\", from, \"to\", to, \"amount\", amt)).status(); }\n\n    public static void createValidation(TestRunner.Api a) {\n        eq(400, a.c.createAccount(null).status());\n        for (Object owner : new Object[]{null, \"\", \"   \", 5, \"x\".repeat(101)}) eq(400, a.c.createAccount(m(\"owner\", owner)).status());\n        for (Object init : new Object[]{\"-1.00\", \"abc\", 10, 10.5, \"1.001\", \"1000000.01\", \"NaN\", \"\"}) eq(400, a.c.createAccount(m(\"owner\", \"o\", \"initial\", init)).status());\n        eq(201, a.c.createAccount(m(\"owner\", \"  Rohin  \")).status());\n        eq(\"Rohin\", ((Map<?, ?>) a.c.getAccount(\"1\").body()).get(\"owner\"));\n        eq(\"0.00\", bal(a, 1));\n    }\n    public static void amountValidation(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        for (Object amt : new Object[]{null, 10, 10.0, \"-5.00\", \"0\", \"-0.00\", \"abc\", \"\", \" \", \"1e-3\", \"1000000.01\", \"0.001\"}) eq(400, tx(a, x, y, amt));\n        eq(\"100.00\", bal(a, x));\n    }\n    public static void amountFormatsAccepted(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        for (Object amt : new Object[]{\"1\", \"1.5\", \" 2.25 \", \"1e1\"}) eq(200, tx(a, x, y, amt));\n        eq(\"85.25\", bal(a, x)); eq(\"14.75\", bal(a, y));\n    }\n    public static void idValidation(TestRunner.Api a) {\n        long y = acct(a, \"0\");\n        for (Object id : new Object[]{null, \"abc\", 0, -1, \"1.5\", 1.0, \"\"}) eq(400, tx(a, id, y, \"1.00\"));\n        for (String id : new String[]{\"abc\", \"0\", \"-3\", \"\", \"9999999999999999999999\"}) eq(400, a.c.getAccount(id).status());\n        eq(404, a.c.getAccount(\"77\").status());\n    }\n    public static void idsAsStringsWork(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"0\");\n        eq(200, tx(a, String.valueOf(x), \" \" + y + \" \", \"1.00\"));\n    }\n    public static void unknownSourceIs404(TestRunner.Api a) { long y = acct(a, \"0\"); eq(404, tx(a, 500L, y, \"1.00\")); }\n    public static void insufficientIs409AndNothingMoves(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"5.00\");\n        eq(409, tx(a, x, y, \"10.01\")); eq(\"10.00\", bal(a, x)); eq(\"5.00\", bal(a, y));\n    }\n    public static void selfTransferSmallIds(TestRunner.Api a) { long x = acct(a, \"10.00\"); eq(400, tx(a, x, x, \"1.00\")); }\n    public static void selfTransferMixedTypes(TestRunner.Api a) {\n        long id = 0; for (int i = 0; i < 300; i++) id = acct(a, \"1.00\");\n        eq(400, tx(a, id, String.valueOf(id), \"1.00\")); eq(400, tx(a, (int) id, id, \"1.00\"));\n    }\n    public static void idempotencyDifferentPayloadIs422(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        eq(200, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"10.00\", \"idempotencyKey\", \"k\")).status());\n        eq(422, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"11.00\", \"idempotencyKey\", \"k\")).status());\n        eq(\"90.00\", bal(a, x));\n    }\n    public static void idempotencySameAmountDifferentScale(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        Object first = a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"10\", \"idempotencyKey\", \"k\")).body();\n        Object second = a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"10.00\", \"idempotencyKey\", \"k\")).body();\n        eq(((Map<?, ?>) first).get(\"transferId\"), ((Map<?, ?>) second).get(\"transferId\")); eq(\"90.00\", bal(a, x));\n    }\n    public static void idempotencyKeyValidation(TestRunner.Api a) {\n        long x = acct(a, \"100.00\"), y = acct(a, \"0\");\n        for (Object k : new Object[]{\"\", \"  \", 5, \"k\".repeat(65)}) eq(400, a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.00\", \"idempotencyKey\", k)).status());\n    }\n    public static void failedRequestWithKeyCanBeRetried(TestRunner.Api a) {\n        long x = acct(a, \"5.00\"), y = acct(a, \"0\");\n        Map<String, Object> req = m(\"from\", x, \"to\", y, \"amount\", \"10.00\", \"idempotencyKey\", \"retry\");\n        eq(409, a.c.transfer(req).status());\n        a.c.transfer(m(\"from\", y, \"to\", x, \"amount\", \"0.01\"));\n        a.c.createAccount(m(\"owner\", \"z\", \"initial\", \"100.00\"));\n        eq(409, a.c.transfer(req).status());\n    }\n    public static void transferIdsIncrease(TestRunner.Api a) {\n        long x = acct(a, \"10.00\"), y = acct(a, \"0\");\n        long t1 = (Long) ((Map<?, ?>) a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.00\")).body()).get(\"transferId\");\n        long t2 = (Long) ((Map<?, ?>) a.c.transfer(m(\"from\", x, \"to\", y, \"amount\", \"1.00\")).body()).get(\"transferId\");\n        if (t2 <= t1) throw new AssertionError(\"transfer ids must increase\");\n    }\n    public static void maxBalanceArithmeticIsExact(TestRunner.Api a) {\n        long x = acct(a, \"1000000.00\"), y = acct(a, \"0\");\n        for (int i = 0; i < 100; i++) eq(200, tx(a, x, y, \"0.10\"));\n        eq(\"999990.00\", bal(a, x)); eq(\"10.00\", bal(a, y));\n    }\n    public static void concurrentTransfersConserveMoney(TestRunner.Api a) throws Exception {\n        long[] ids = new long[4]; for (int i = 0; i < 4; i++) ids[i] = acct(a, \"100.00\");\n        ExecutorService pool = Executors.newFixedThreadPool(8); List<Future<?>> fs = new ArrayList<>();\n        for (int i = 0; i < 400; i++) { final int k = i; fs.add(pool.submit(() -> tx(a, ids[k % 4], ids[(k + 1) % 4], \"3.00\"))); }\n        for (Future<?> f : fs) f.get(); pool.shutdown();\n        BigDecimal sum = BigDecimal.ZERO; for (long id : ids) { BigDecimal b = new BigDecimal(bal(a, id)); if (b.signum() < 0) throw new AssertionError(\"negative balance\"); sum = sum.add(b); }\n        eq(new BigDecimal(\"400.00\"), sum);\n    }\n    public static void nullBodyIs400(TestRunner.Api a) { eq(400, a.c.transfer(null).status()); }\n    public static void errorBodiesNeverLeakStackTraces(TestRunner.Api a) {\n        Object b = a.c.transfer(m(\"from\", \"x\")).body();\n        if (String.valueOf(b).contains(\"Exception\")) throw new AssertionError(\"leaked: \" + b);\n    }\n}\n"
