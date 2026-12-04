@@ -104,7 +104,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <section aria-labelledby="preview-h" className="mx-auto max-w-6xl px-4 pb-20">
           <h2 id="preview-h" className="sr-only">Product preview</h2>
           <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border-strong bg-surface p-2 shadow-[8px_8px_0_0_rgb(167_139_250/0.22)]">
-            <Image src="/preview-dashboard.png" alt="The Interview OS dashboard: today's tasks, recommended next step, readiness and recent interviews" width={1440} height={900} className="h-auto w-full rounded-[var(--radius-lg)]" sizes="(min-width: 1152px) 1136px, 100vw" />
+            <Image src="/preview-dashboard.png" alt="The Interview OS dashboard: today's tasks, recommended next step, practice stats and recent interviews" width={1440} height={900} className="h-auto w-full rounded-[var(--radius-lg)]" sizes="(min-width: 1152px) 1136px, 100vw" />
           </div>
         </section>
 

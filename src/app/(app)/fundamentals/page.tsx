@@ -21,7 +21,7 @@ export default async function FundamentalsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="page-title">CS fundamentals</h1>
-        <p className="text-sm text-muted">Short graded quizzes on the four areas SDE interviews probe most. Every miss becomes a revision card, and your accuracy feeds the dashboard&apos;s readiness.</p>
+        <p className="text-sm text-muted">Short graded quizzes on the four areas SDE interviews probe most. Every miss becomes a revision card, and your accuracy feeds the dashboard&apos;s practice stats.</p>
       </div>
       <ul className="grid gap-4 md:grid-cols-2">
         {ALL_TOPICS.filter((t) => gate.visible(topicMeta(t))).map((t) => {

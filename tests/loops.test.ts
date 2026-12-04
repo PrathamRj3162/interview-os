@@ -67,7 +67,7 @@ describe("loop engine", () => {
     return r;
   };
   it("decision: bar raiser veto, any No Hire, borderline and hire", () => {
-    expect(decide(finish(["hire", "hire", "lean_no"]), "completed", {}).label).toBe("No Hire (bar raiser)");
+    expect(decide(finish(["hire", "hire", "lean_no"]), "completed", {}).label).toBe("No Hire");
     expect(decide(finish(["no_hire", "hire", "hire"]), "completed", {}).decision).toBe("no_hire");
     expect(decide(finish(["lean_hire", "lean_hire", "lean_hire"], 55), "completed", {}).decision).toBe("lean_hire");
     expect(decide(finish(["hire", "hire", "hire"], 85), "completed", {}).decision).toBe("hire");

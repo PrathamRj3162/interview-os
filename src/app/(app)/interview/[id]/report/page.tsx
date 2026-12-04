@@ -99,6 +99,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       </section>
 
       {r.scorecard && <ScorecardSection s={r.scorecard} audit={r.audit ?? []} fluffCut={r.fluffCut ?? 0} />}
+      {r.auditSkipped && <p role="note" className="text-sm text-muted">The second check of these scores didn&apos;t run because the AI was busy, so they may be slightly high.</p>}
       <FeedbackAccurate id={id} initial={(fb?.accurate as "yes" | "partly" | "no" | undefined) ?? null} />
       {r.complexity && (
         <Card className="text-sm" data-testid="complexity-check"><h2 className="font-medium">Complexity check</h2><p className="mt-1">{r.complexity.verdict}</p><p className="mt-1 text-xs text-muted">From your own words, the reference solution and the timed worst-case test — not the AI.</p></Card>
@@ -271,7 +272,7 @@ function VerdictCard({ r, trend, kindName }: { r: ViewReport; trend: ReturnType<
           {trend.delta >= 0 ? "+" : ""}{trend.delta} vs your average over the last {trend.n} {kindName.toLowerCase()} rounds at this difficulty
         </p>
       ) : r.overall != null && <p className="mt-2 text-[11px] text-muted" data-testid="trend">{trend.reason}</p>}
-      {v && <p className="mt-3 text-[11px] leading-4 text-muted">A practice signal from fixed rules — not a hiring decision.</p>}
+      {v && <p className="mt-3 text-[11px] leading-4 text-muted">One interviewer&apos;s view on our practice rubric, not a prediction. Real decisions weigh every round and are made by a committee, hiring manager or bar raiser.</p>}
     </Card>
   );
 }
@@ -666,11 +667,10 @@ function ScorecardSection({ s, audit, fluffCut }: { s: Scorecard; audit: { id: s
   return (
     <section aria-labelledby="sc-h" className="space-y-3" data-testid="scorecard">
       <h2 id="sc-h" className="section-title">Scorecard</h2>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Card className="text-sm"><p className="text-xs text-muted">Verdict</p><p className="font-semibold" data-testid="sc-verdict">{s.verdict}</p></Card>
         <Card className="text-sm"><p className="text-xs text-muted">Confidence</p><p className="font-semibold capitalize" data-testid="sc-confidence">{s.confidence}</p><p className="text-[11px] text-muted">{s.confidenceWhy}</p></Card>
-        <Card className="text-sm"><p className="text-xs text-muted">Level estimate</p><p className="font-semibold">{s.levelEstimate}</p></Card>
-        <Card className="text-sm"><p className="text-xs text-muted">Advance to the next round?</p><p className="font-semibold" data-testid="sc-advance">{s.advance == null ? "Can't tell" : s.advance ? "Yes" : "No"}</p><p className="text-[11px] text-muted">{s.advanceWhy}</p></Card>
+        <Card className="text-sm"><p className="text-xs text-muted">Cleared the practice bar?</p><p className="font-semibold" data-testid="sc-advance">{s.advance == null ? "Can't tell" : s.advance ? "Yes" : "No"}</p><p className="text-[11px] text-muted">Lean Hire or better on our rubric. It doesn&apos;t forecast a company&apos;s decision.</p></Card>
       </div>
       <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-sm">

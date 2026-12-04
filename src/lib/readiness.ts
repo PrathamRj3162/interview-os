@@ -18,13 +18,16 @@ export type Readiness = {
   mockInterview: number | null;  // average completed interview score (0-100)
 };
 
+/** One interview says little: only ~20% of people perform consistently (interviewing.io, see docs/validity/real-rubrics.md). */
+export const MIN_INTERVIEWS = 3;
+
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : null);
 
 export function computeReadiness(a: ActivityCounts): Readiness {
   return {
     codingAccuracy: pct(a.accepted, a.submissions),
     fundamentals: pct(a.quizScoreSum, a.quizTotalSum),
-    mockInterview: a.interviewsCompleted > 0 && a.interviewScoreAvg !== null ? Math.round(a.interviewScoreAvg) : null,
+    mockInterview: a.interviewsCompleted >= MIN_INTERVIEWS && a.interviewScoreAvg !== null ? Math.round(a.interviewScoreAvg) : null,
   };
 }
 

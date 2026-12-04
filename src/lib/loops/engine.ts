@@ -54,7 +54,8 @@ const NOT_MEASURED: [string, (r: LoopRound) => boolean][] = [
 /**
  * The single loop decision, from every round's evidence:
  * - eliminated → not advanced (at the failed round);
- * - any round at No Hire, or a bar-raiser round below Lean Hire → No Hire (the bar raiser can veto);
+ * - any round below Lean Hire → No Hire. Amazon says the bar raiser and hiring manager decide together, so a bar-raiser
+ *   round has no special veto here (https://www.aboutamazon.com/news/workplace/amazon-bar-raiser);
  * - otherwise from the mean level: ≥ 3.5 with every round at Hire+ → Strong Hire; ≥ 2.75 → Hire; else Lean Hire.
  */
 export function decide(rounds: LoopRound[], status: "eliminated" | "completed", reports: Record<string, Pick<InterviewReport, "categories"> | null>): Debrief {
@@ -81,8 +82,6 @@ export function decide(rounds: LoopRound[], status: "eliminated" | "completed", 
   const failedEvidence = done.filter((r) => !r.outcome!.level);
   if (failedEvidence.length) return { ...base, decision: "no_hire", label: "No Hire", reasons: [...reasons, `${failedEvidence.length} round(s) had too little evidence to count.`] };
   if (levels.some((l) => l === "no_hire")) return { ...base, decision: "no_hire", label: "No Hire", reasons: [...reasons, "At least one round was No Hire."] };
-  const br = done.find((r) => r.type === "interview" && r.kind === "bar_raiser");
-  if (br && rank(br.outcome!.level!) < rank("lean_hire")) return { ...base, decision: "no_hire", label: "No Hire (bar raiser)", reasons: [...reasons, "The bar raiser was below Lean Hire; the bar raiser can block an offer on their own."] };
   if (levels.some((l) => rank(l) < rank("lean_hire"))) return { ...base, decision: "no_hire", label: "No Hire", reasons: [...reasons, "At least one round was below Lean Hire."] };
   const mean = levels.reduce((a, l) => a + rank(l), 0) / levels.length;
   const meanTxt = `Mean round level ${mean.toFixed(2)} on a 0 (No Hire) – 4 (Strong Hire) scale.`;

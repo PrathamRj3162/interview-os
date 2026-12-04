@@ -12,7 +12,9 @@
     "test:e2e": "playwright test",
     "predev": "node scripts/copy-excalidraw-assets.mjs",
     "prebuild": "node scripts/copy-excalidraw-assets.mjs",
-    "eval:reports": "tsx --conditions=react-server scripts/eval-reports.mts"
+    "eval:reports": "tsx --conditions=react-server scripts/eval-reports.mts",
+    "validity:reliability": "tsx --conditions=react-server scripts/validity/reliability.mts",
+    "validity:outcomes": "tsx scripts/validity/outcomes.mts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

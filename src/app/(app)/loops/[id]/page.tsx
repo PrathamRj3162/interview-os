@@ -56,8 +56,8 @@ export default async function LoopPage({ params }: { params: Promise<{ id: strin
         <section aria-labelledby="debrief-h" className="space-y-4" data-testid="debrief">
           <h2 id="debrief-h" className="text-xl font-semibold">Debrief</h2>
           <Card className="space-y-2">
-            <p className="flex items-center gap-2"><Badge tone={TONE[d.decision]}>Decision</Badge><span className="text-lg font-semibold" data-testid="loop-decision">{d.label}</span></p>
-            <p className="text-xs text-muted">Computed in code from each round&apos;s own result (interview verdicts come from verified evidence; assessments from scores). No AI decided this.</p>
+            <p className="flex items-center gap-2"><Badge tone={TONE[d.decision]}>Practice result</Badge><span className="text-lg font-semibold" data-testid="loop-decision">{d.label}</span></p>
+            <p className="text-xs text-muted">Computed in code from each round&apos;s own result (interview verdicts come from verified evidence; assessments from scores). Real companies decide in a debrief or committee that weighs mixed feedback, so this isn&apos;t a prediction.</p>
             <ul className="list-disc space-y-1 pl-5 text-sm">{d.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul>
           </Card>
           <div className="grid gap-4 md:grid-cols-2">

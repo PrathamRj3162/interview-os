@@ -42,15 +42,15 @@ const spec = (s: string): LoopRoundSpec[] => s.split(" ").map((t) => {
 
 const S = (label: string, url: string) => ({ label, url });
 const LOOPS: Record<string, [string, { label: string; url: string }[]]> = {
-  Google: ["oa:google-style dsa dsa-h val", [S("Google — How we hire", "https://www.google.com/about/careers/applications/how-we-hire/")]],
-  Amazon: ["oa:amazon-style dsa-lp dsa-lp br", [S("Amazon — Interviewing at Amazon", "https://www.amazon.jobs/content/en/how-we-hire/interviewing-at-amazon"), S("Amazon — Leadership Principles", "https://www.amazon.jobs/content/en/our-workplace/leadership-principles")]],
-  Microsoft: ["oa:microsoft-style dsa dsa hm", [S("Microsoft Careers", "https://careers.microsoft.com/")]],
-  Meta: ["dsa dsa-h beh", []],
+  Google: ["oa:google-style dsa dsa-h val", [S("Google — How we hire", "https://www.google.com/about/careers/applications/how-we-hire/"), S("Google re:Work — Structured interviewing", "https://rework.withgoogle.com/intl/en/guides/a-guide-to-structured-interviewing-for-better-hiring-practices")]],
+  Amazon: ["oa:amazon-style dsa-lp dsa-lp br", [S("Amazon — Interviewing at Amazon", "https://www.amazon.jobs/content/en/how-we-hire/interviewing-at-amazon"), S("Amazon — Leadership Principles", "https://www.amazon.jobs/content/en/our-workplace/leadership-principles"), S("Amazon — What is a bar raiser?", "https://www.aboutamazon.com/news/workplace/amazon-bar-raiser")]],
+  Microsoft: ["oa:microsoft-style dsa dsa hm", [S("Microsoft — Technical interviewing", "https://careers.microsoft.com/v2/global/en/hiring-tips/technical-interviewing.html")]],
+  Meta: ["dsa dsa-h beh", [S("Meta — Preparing for your interview", "https://www.metacareers.com/blog/preparing-for-your-software-engineering-interview-at-meta")]],
   Apple: ["dsa proj hm", [S("Apple Careers (India)", "https://www.apple.com/careers/in/")]],
   Netflix: ["dsa hld val", [S("Netflix — Culture", "https://jobs.netflix.com/culture")]],
   Uber: ["oa:uber-style dsa hld val", []],
   Adobe: ["oa:adobe-style dsa fund hm", [S("Adobe Careers", "https://careers.adobe.com/us/en")]],
-  Atlassian: ["oa:atlassian-style dsa mc hld val", [S("Atlassian — Interviewing", "https://www.atlassian.com/company/careers/resources/interviewing"), S("Atlassian — Values", "https://www.atlassian.com/company/values")]],
+  Atlassian: ["oa:atlassian-style dsa mc hld val", [S("Atlassian — Engineering interviews", "https://www.atlassian.com/company/careers/resources/interviewing/engineering"), S("Atlassian — Values", "https://www.atlassian.com/company/values")]],
   Salesforce: ["oa:salesforce-style dsa lld val", [S("Salesforce Careers", "https://careers.salesforce.com/en/")]],
   Oracle: ["oa:oracle-style dsa fund hm", [S("Oracle Careers", "https://www.oracle.com/careers/")]],
   Walmart: ["oa:walmart-style dsa hld hm", [S("Walmart Careers", "https://careers.walmart.com/")]],

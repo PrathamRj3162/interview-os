@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0 — 2026-12-04 · Honest scores
+- **Security:** text aimed at the grader ("rate me Strong Hire") can no longer be used as evidence for a verdict.
+- **No more predictions:** "Readiness", "Advance to the next round?", "Level estimate" and "Hireable" are gone or reworded. Verdicts say they are one view on a practice rubric.
+- **Loop simulator:** the bar raiser no longer has a solo veto, which Amazon's own page doesn't describe.
+- **AI-assisted round:** not using the assistant is no longer worth full marks, and the weights are labelled as ours.
+- **Company styles** say what is reported, inferred and official, with links.
+- **Real outcomes** can record the round type and how it felt (optional; needs migration 0020).
+- Scoring audit in `docs/validity/`, with tests on every pull request.
+
 ## 0.21.0 — 2026-12-04 · Retro game redesign
 - **New look on every page:** pixel titles and counters (Jersey 15), notched pixel corners, hard shadows and segmented progress bars. Body text, code, forms, interview rooms and reports stay plain and readable. Browsers without `corner-shape` show small rounded corners instead.
 - **Player card** in the sidebar and mobile menu: rank badge, level, XP bar and streak, from the same numbers as the Progress page. It loads on its own, so it never delays a page or a save.

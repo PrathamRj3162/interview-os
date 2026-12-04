@@ -7,7 +7,7 @@ describe("computeReadiness", () => {
       .toEqual({ codingAccuracy: null, fundamentals: null, mockInterview: null });
   });
   it("computes percentages from real counts", () => {
-    expect(computeReadiness({ submissions: 4, accepted: 3, quizAttempts: 2, quizScoreSum: 7, quizTotalSum: 10, interviewsCompleted: 1, interviewScoreAvg: 61.6 }))
+    expect(computeReadiness({ submissions: 4, accepted: 3, quizAttempts: 2, quizScoreSum: 7, quizTotalSum: 10, interviewsCompleted: 3, interviewScoreAvg: 61.6 }))
       .toEqual({ codingAccuracy: 75, fundamentals: 70, mockInterview: 62 });
   });
 });

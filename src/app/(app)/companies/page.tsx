@@ -5,6 +5,7 @@ import { Card, Badge } from "@/components/ui/card";
 import { buttonClasses } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/server";
 import { COMPANY_STYLES, COMPANY_DISCLAIMER } from "@/lib/interview/companies";
+import { getLoopPreset } from "@/lib/loops/presets";
 import { PROBLEMS } from "@/lib/dsa/bank";
 
 export const metadata: Metadata = { title: "Company styles" };
@@ -37,6 +38,13 @@ export default async function CompaniesPage() {
                   <div className="text-sm"><span className="text-xs font-medium text-muted">Emphasise: </span>{c.focus.join(" · ")}</div>
                   <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs font-medium text-muted">DSA topics:</span>{c.dsaTopics.map((t) => <Badge key={t} tone="accent">{t} <span className="ml-1 opacity-70">{topicCount(t)}</span></Badge>)}</div>
                   <div className="text-sm"><span className="text-xs font-medium text-muted">Behavioural themes: </span>{c.values.join(" · ")}</div>
+                  <p className="text-xs text-muted">
+                    Round list: reported by candidates. DSA topics and emphasis: our inference.{" "}
+                    {(() => {
+                      const links = getLoopPreset(c.name)?.sources ?? [];
+                      return links.length ? <>Company pages: {links.map((l, i) => <span key={l.url}>{i > 0 && ", "}<a href={l.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">{l.label}</a></span>)}.</> : "No official page found.";
+                    })()}
+                  </p>
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
                     <Link href={`/interview/new?kind=company&company=${encodeURIComponent(c.name)}`} className={buttonClasses("secondary", "sm")}>Company-style loop</Link>
                     <Link href={`/interview/new?kind=dsa&company=${encodeURIComponent(c.name)}`} className={buttonClasses("secondary", "sm")}>DSA in this style</Link>

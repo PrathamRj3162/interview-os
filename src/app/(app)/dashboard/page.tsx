@@ -83,7 +83,7 @@ export default async function DashboardPage() {
         ? { text: "Take a resume-based mock interview — the interviewer will cross-question your weakest claims.", href: `/interview/new?kind=resume_screen&resume=${resume.id}`, cta: "Start interview" }
         : openTasks.length > 0
           ? { text: `Work through your ${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}, then retake the round to measure improvement.`, href: openTasks[0].link ?? "/interview", cta: "Review feedback" }
-          : { text: "Try a different round — DSA, system design or behavioral — to broaden your readiness.", href: "/interview/new", cta: "New interview" };
+          : { text: "Try a different round — DSA, system design or behavioral — to broaden your practice.", href: "/interview/new", cta: "New interview" };
 
   return (
     <div className="space-y-8">
@@ -154,12 +154,12 @@ export default async function DashboardPage() {
         </Card>
         <Card className="space-y-4">
           <div>
-            <h2 className="section-title">Readiness</h2>
-            <p className="text-xs text-muted">Computed only from your own attempts</p>
+            <h2 className="section-title">Practice stats</h2>
+            <p className="text-xs text-muted">Your own attempts here, not a prediction of real interviews</p>
           </div>
-          <Metric label="Coding accuracy" value={readiness.codingAccuracy} empty="No submissions yet" />
+          <Metric label="Submissions accepted" value={readiness.codingAccuracy} empty="No submissions yet" />
           <Metric label="CS fundamentals" value={readiness.fundamentals} empty="No quizzes taken yet" />
-          <Metric label="Mock interviews" value={readiness.mockInterview} empty="No interviews completed yet" />
+          <Metric label="Mock interviews" value={readiness.mockInterview} empty="Shown after 3 scored interviews" />
         </Card>
       </div>
 

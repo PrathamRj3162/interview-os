@@ -38,7 +38,7 @@ const DEFS: (AchievementDef & { check: (c: Ctx) => { at: string | null; have?: n
       for (const i of [...c.interviews].sort((a, b) => a.endedAt.localeCompare(b.endedAt))) if (!firsts.has(i.kind)) firsts.set(i.kind, i.endedAt);
       return { at: nth([...firsts.values()], 5), have: firsts.size, need: 5 };
     } },
-  { id: "hireable", name: "Hireable", desc: "Get a Hire (or better) verdict.", icon: "badge-check",
+  { id: "hireable", name: "First Hire", desc: "Get a Hire (or better) practice verdict.", icon: "badge-check",
     check: (c) => ({ at: nth(c.interviews.filter((i) => i.verdict === "hire" || i.verdict === "strong_hire").map((i) => i.endedAt), 1) }) },
   { id: "bar-raised", name: "Bar Raised", desc: "Get a Strong Hire verdict.", icon: "crown",
     check: (c) => ({ at: nth(c.interviews.filter((i) => i.verdict === "strong_hire").map((i) => i.endedAt), 1) }) },

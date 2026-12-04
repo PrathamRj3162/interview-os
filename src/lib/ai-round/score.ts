@@ -1,12 +1,13 @@
 import type { BugMap, PackMeta } from "./types";
 
 /**
- * Scoring for repo rounds, all in code (no AI opinion):
+ * Scoring for repo rounds, all in code (no AI opinion). These weights and cut-offs are OURS: no company publishes how it
+ * scores these rounds (docs/validity/real-rubrics.md).
  *   score = 60 · visible pass share + 30 · hidden pass share + 10 · process/10.
  * Process is rule-based from the event log:
  *   +3 ran the full visible suite before submitting · +2 opened the failing tests before first editing app code ·
  *   +2 never went more than 15 minutes without making a visible test pass (once you started) ·
- *   +2 verified the assistant (ran tests or opened the cited file within 5 minutes of a reply; no assistant use = n/a, full marks) ·
+ *   +2 verified the assistant (ran tests or opened the cited file within 5 minutes of a reply; no assistant use = not scored, and the rest is scaled to 10) ·
  *   +1 no more than 3 identical failing runs in a row.
  */
 export type RoundEvent = { type: string; at: number; payload: Record<string, unknown> };
@@ -41,10 +42,11 @@ export function processScore(events: RoundEvent[], startedAt: number): { total: 
     { id: "full_suite", label: "Ran the full visible suite before submitting", points: ranAll ? 3 : 0, max: 3, why: ranAll ? "You ran every visible test before Submit." : "You submitted without running the whole visible suite." },
     { id: "read_tests", label: "Read the failing tests before editing", points: readTests ? 2 : 0, max: 2, why: readTests ? "You opened or ran the tests before changing app code." : "You edited app code before looking at what the tests check." },
     { id: "no_sink", label: "Didn't sink 15+ minutes into one bug", points: maxGap <= 15 * 60_000 ? 2 : 0, max: 2, why: maxGap <= 15 * 60_000 ? "You kept making visible progress at least every 15 minutes." : `Your longest stretch without a new passing test was ${Math.round(maxGap / 60_000)} minutes.` },
-    { id: "verified_ai", label: "Verified the assistant's suggestions", points: verified ? 2 : 0, max: 2, why: replies.length ? (verified ? "After each assistant reply you ran tests or opened the file it pointed to." : "You didn't check at least one assistant reply (no run or file open within 5 minutes).") : "You didn't use the assistant (full marks: nothing to verify)." },
+    { id: "verified_ai", label: "Verified the assistant's suggestions", points: replies.length && verified ? 2 : 0, max: replies.length ? 2 : 0, why: replies.length ? (verified ? "After each assistant reply you ran tests or opened the file it pointed to." : "You didn't check at least one assistant reply (no run or file open within 5 minutes).") : "You didn't use the assistant, so this isn't scored." },
     { id: "no_repeats", label: "Didn't repeat the same failing run", points: worst <= 3 ? 1 : 0, max: 1, why: worst <= 3 ? "No identical failing run more than 3 times in a row." : `The same failing run happened ${worst} times in a row.` },
   ];
-  return { total: items.reduce((a, x) => a + x.points, 0), items };
+  const max = items.reduce((a, x) => a + x.max, 0);
+  return { total: Math.round((10 * items.reduce((a, x) => a + x.points, 0)) / max), items };
 }
 
 export type RoundVerdict = { level: "strong_hire" | "hire" | "lean_hire" | "lean_no" | "no_hire"; label: string; steps: string[] };

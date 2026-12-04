@@ -22,7 +22,7 @@ const limit = Number(arg("limit") ?? 0);
 const cases = CALIBRATION.filter((c) => !only || only.includes(c.id)).slice(0, limit || undefined);
 const mock = process.env.AI_MOCK === "1";
 
-type Row = { id: string; kind: string; intended: Level; predicted: Level | null; overall: number | null; audit: number; note: string; error?: string; provider?: string };
+type Row = { id: string; kind: string; intended: Level; predicted: Level | null; overall: number | null; audit: number; note: string; error?: string; provider?: string; detail?: { scores: Record<string, number | null>; steps: string[]; quotesDropped: number; audit: string[]; auditSkipped: boolean } };
 // Resumable: free tiers cap tokens per DAY, so finished cases are cached and skipped on the next run (delete the cache to start over).
 const cachePath = path.join(process.cwd(), "docs/evals/.cache.json");
 const cache: Record<string, Row> = (() => { try { return JSON.parse(fs.readFileSync(cachePath, "utf8")); } catch { return {}; } })();
@@ -43,7 +43,8 @@ for (const [i, c] of cases.entries()) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const report = await evaluateInterview(iv, turns, { metrics: computeMetrics({ startedAt: iv.started_at, endedAt, turns }), ...(c.coding ? { coding: c.coding } : {}), hintsUsed: 0 });
-      rows.push({ id: c.id, kind: c.kind, intended: c.intended, predicted: report.verdict.level, overall: report.overall, audit: report.audit?.length ?? 0, note: c.note, provider: `${report.provider}/${report.model}` });
+      rows.push({ id: c.id, kind: c.kind, intended: c.intended, predicted: report.verdict.level, overall: report.overall, audit: report.audit?.length ?? 0, note: c.note, provider: `${report.provider}/${report.model}`,
+        detail: { scores: Object.fromEntries(report.categories.map((x) => [x.id, x.score])), steps: report.verdict.steps, quotesDropped: report.evidence_dropped, audit: (report.audit ?? []).map((a) => `${a.id} ${a.from}→${a.to}: ${a.reason}`), auditSkipped: Boolean(report.auditSkipped) } });
       lastErr = "";
       break;
     } catch (e) { lastErr = e instanceof Error ? e.message : String(e); await new Promise((r) => setTimeout(r, 8000 * (attempt + 1))); }
@@ -77,9 +78,10 @@ const md = [
   ...rows.map((r) => `| ${r.id} | ${r.kind} | ${LEVEL_LABEL[r.intended]} | ${r.predicted ? LEVEL_LABEL[r.predicted] : `— ${r.error ? "error" : "no verdict"}`} | ${r.overall ?? "—"} | ${r.audit} | ${r.note} |`),
   "",
 ].join("\n");
+const name = `${date}-${tag}${only || limit ? "-subset" : ""}`; // a subset never overwrites a full run
 const dir = path.join(process.cwd(), "docs/evals");
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, `${date}-${tag}.md`), md);
-fs.writeFileSync(path.join(dir, `${date}-${tag}.json`), JSON.stringify({ date, providers, metrics: m, rows }, null, 2) + "\n");
-console.log(`\nexact ${m.exact}% · within one ${m.within1}% · over-scoring ${m.over}% · no verdict ${m.noVerdict} → docs/evals/${date}-${tag}.md`);
+fs.writeFileSync(path.join(dir, `${name}.md`), md);
+fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify({ date, providers, metrics: m, rows }, null, 2) + "\n");
+console.log(`\nexact ${m.exact}% · within one ${m.within1}% · over-scoring ${m.over}% · no verdict ${m.noVerdict} → docs/evals/${name}.md`);
 if (!mock && !(only || limit) && !pending && !m.passes) process.exitCode = 1;

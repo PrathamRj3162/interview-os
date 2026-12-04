@@ -50,7 +50,8 @@ export type ScorecardCategory = { id: string; name: string; score: number | null
 export type ScorecardRow = { id: string; name: string; rating: number | null; ratingLabel: string; signal: string | null; concern: string | null; nextBar: string | null; core: boolean; measured: boolean };
 export type Scorecard = {
   rows: ScorecardRow[]; verdict: string; level: Level | null; confidence: "high" | "medium" | "low"; confidenceWhy: string;
-  levelEstimate: string; advance: boolean | null; advanceWhy: string; notMeasured: string[];
+  /** Lean Hire or better on our rubric. Not a forecast of any company's decision. */
+  advance: boolean | null; advanceWhy: string; notMeasured: string[];
 };
 const RATING = ["", "Below the bar", "Approaching the bar", "Meets the bar", "Above the bar"];
 
@@ -74,12 +75,10 @@ export function buildScorecard(cats: ScorecardCategory[], verdict: Verdict, opts
     : opts.answers >= 4 && scored.length * 4 >= rows.length * 3 && coreScored ? "medium" : "low";
   const confidenceWhy = `${opts.answers} answers, ${scored.length}/${rows.length} areas scored with evidence, ${evidence} verified quotes or measurements.`;
   const rank = verdict.level ? LEVELS.indexOf(verdict.level) : -1;
-  const hard = ["hard", "expert"].includes(opts.difficulty);
-  const levelEstimate = verdict.level == null ? "Not enough evidence" : rank >= 3 ? (hard ? "SDE-2 bar" : "Strong SDE-1 (try a harder round to test SDE-2)") : rank === 2 ? "SDE-1 bar, borderline" : "Below the SDE-1 bar in this round";
   const advance = verdict.level == null ? null : rank >= LEVELS.indexOf("lean_hire");
-  const advanceWhy = advance == null ? "Not enough evidence to decide." : advance ? `${LEVEL_LABEL[verdict.level!]} clears the usual bar to move to the next round.` : `${LEVEL_LABEL[verdict.level!]} is below the usual bar to move on.`;
+  const advanceWhy = advance == null ? "Not enough evidence to decide." : advance ? `${LEVEL_LABEL[verdict.level!]} is at or above the practice bar (Lean Hire).` : `${LEVEL_LABEL[verdict.level!]} is below the practice bar (Lean Hire).`;
   const notMeasured = [...new Set([...(opts.notMeasured ?? []), ...rows.filter((r) => r.rating == null).map((r) => `${r.name} (no evidence this round)`)])];
-  return { rows, verdict: verdict.label, level: verdict.level, confidence, confidenceWhy, levelEstimate, advance, advanceWhy, notMeasured };
+  return { rows, verdict: verdict.label, level: verdict.level, confidence, confidenceWhy, advance, advanceWhy, notMeasured };
 }
 
 /** What each kind of round can't tell you (shown on every report). */

@@ -24,7 +24,7 @@ export const DECAY_RATE = 0.01;
 export const TIERS = [
   { id: "intern", name: "Intern", tagline: "Main character arc loading", pro: "Getting started" },
   { id: "junior", name: "Junior", tagline: "Shipping, no cap", pro: "Building the basics" },
-  { id: "sde1", name: "SDE-1", tagline: "Certified problem solver", pro: "Interview-ready fundamentals" },
+  { id: "sde1", name: "SDE-1", tagline: "Certified problem solver", pro: "Steady, regular practice" },
   { id: "sde2", name: "SDE-2", tagline: "Lowkey carrying the team", pro: "Consistent, strong performance" },
   { id: "senior", name: "Senior", tagline: "Code reviews hit different", pro: "Depth across round types" },
   { id: "staff", name: "Staff", tagline: "Architect energy", pro: "Exceptional, sustained practice" },

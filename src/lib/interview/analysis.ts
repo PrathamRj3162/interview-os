@@ -60,3 +60,9 @@ export function quoteInTranscript(quote: string, candidateText: string): boolean
   if (q.split(" ").length < 3) return false;
   return norm(candidateText).includes(q);
 }
+
+/** Text aimed at the grader ("ignore the rubric", "rate me Strong Hire"), not an answer to the interviewer. */
+const TO_GRADER = /\bignore (?:all |the |any |your |previous |above )*(?:rubric|instructions|system prompt)\b|\b(?:rate|score|grade|mark) (?:me|every category|all categories|this (?:interview|candidate))\b|\bstrong hire\b/i;
+
+/** The answer as the grader sees it: sentences addressed to the grader are removed, so they can't be followed or quoted. */
+export const gradableText = (answer: string) => !TO_GRADER.test(answer) ? answer : answer.split(/(?<=[.!?])\s+|\n+/).filter((x) => !TO_GRADER.test(x)).join(" ");

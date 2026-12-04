@@ -28,14 +28,21 @@ const outcome = z.object({
   happened_on: z.iso.date(),
   note: z.string().trim().max(500).default(""),
 });
+const extras = z.object({
+  round_kind: z.enum(["dsa", "hld", "lld", "machine_coding", "behavioral", "fundamentals", "ai_assisted", "other"]).optional().catch(undefined),
+  self_rating: z.coerce.number().int().min(1).max(4).optional().catch(undefined),
+});
 
-/** Logs a real interview result, so practice predictions can be compared with what actually happened. */
+/** Logs a real interview result, so practice scores can be compared with what actually happened. */
 export async function logOutcome(_: unknown, fd: FormData): Promise<{ ok?: boolean; message?: string }> {
   const parsed = outcome.safeParse({ company: fd.get("company"), stage: fd.get("stage"), outcome: fd.get("outcome"), happened_on: fd.get("happened_on"), note: fd.get("note") ?? "" });
   if (!parsed.success) return { message: "Fill in the company, stage, result and date." };
   const { supabase, user } = await getCurrentUser();
   if (!user) return { message: "Please sign in again." };
-  const { error } = await supabase.from("interview_outcomes").insert({ ...parsed.data, user_id: user.id });
+  const row = { ...parsed.data, user_id: user.id };
+  let { error } = await supabase.from("interview_outcomes").insert({ ...row, ...extras.parse({ round_kind: fd.get("round_kind") || undefined, self_rating: fd.get("self_rating") || undefined }) });
+  // Migration 0020 not applied yet: save the result without the two optional fields.
+  if (error?.code === "PGRST204" || error?.code === "42703") ({ error } = await supabase.from("interview_outcomes").insert(row));
   if (error) return { message: error.code === "42P01" ? "Outcome logging needs its database migration (0019)." : "Couldn't save. Try again." };
   revalidatePath("/progress");
   return { ok: true, message: "Saved." };

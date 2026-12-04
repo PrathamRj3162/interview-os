@@ -1,0 +1,34 @@
+name: Scoring reliability (real AI)
+
+# Weekly check of how consistent real AI grading is. Uses free-tier keys; add GROQ_API_KEY as a repository secret to turn it on.
+# The deterministic checks (tests/validity.test.ts) run on every pull request in ci.yml.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 2 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  spread:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      AI_PROVIDER_ORDER: groq
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Grade the same interviews several times
+        if: env.GROQ_API_KEY != ''
+        run: npm run validity:reliability -- --mode spread --runs 3
+      - uses: actions/upload-artifact@v4
+        if: env.GROQ_API_KEY != ''
+        with:
+          name: reliability
+          path: docs/validity/results

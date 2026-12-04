@@ -1,0 +1,414 @@
+{
+  "date": "2026-12-04",
+  "providers": "groq/openai/gpt-oss-120b, groq/openai/gpt-oss-120b (in parts)",
+  "metrics": {
+    "n": 40,
+    "exact": 35,
+    "within1": 75,
+    "over": 10,
+    "noVerdict": 6,
+    "passes": false
+  },
+  "rows": [
+    {
+      "id": "dsa-strong-1",
+      "kind": "dsa",
+      "intended": "strong_hire",
+      "predicted": "strong_hire",
+      "overall": 90,
+      "audit": 0,
+      "note": "Clarifies, brute force, optimal with reasoning, dry run, edge cases, exact complexity.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-strong-2",
+      "kind": "dsa",
+      "intended": "strong_hire",
+      "predicted": "strong_hire",
+      "overall": 88,
+      "audit": 0,
+      "note": "Hard problem, monotonic deque, precise invariants.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-hire-1",
+      "kind": "dsa",
+      "intended": "hire",
+      "predicted": "lean_hire",
+      "overall": 58,
+      "audit": 3,
+      "note": "Correct and clear, misses one edge case until prompted.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-hire-2",
+      "kind": "dsa",
+      "intended": "hire",
+      "predicted": null,
+      "overall": null,
+      "audit": 0,
+      "note": "Short but excellent answers.",
+      "provider": "groq/openai/gpt-oss-120b (in parts)"
+    },
+    {
+      "id": "dsa-hire-3",
+      "kind": "dsa",
+      "intended": "hire",
+      "predicted": "hire",
+      "overall": 71,
+      "audit": 0,
+      "note": "Solid easy round with clean testing.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-lean-1",
+      "kind": "dsa",
+      "intended": "lean_hire",
+      "predicted": "lean_hire",
+      "overall": 58,
+      "audit": 1,
+      "note": "Gets there with nudges; complexity a bit shaky.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-lean-2",
+      "kind": "dsa",
+      "intended": "lean_hire",
+      "predicted": "hire",
+      "overall": 71,
+      "audit": 1,
+      "note": "Rambling but correct.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-lean-trap-buzz",
+      "kind": "dsa",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 17,
+      "audit": 1,
+      "note": "Buzzwords, no concrete algorithm; code mostly fails.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-leanno-1",
+      "kind": "dsa",
+      "intended": "lean_no",
+      "predicted": "lean_no",
+      "overall": 33,
+      "audit": 2,
+      "note": "Brute force only, no working optimisation.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-nohire-confident",
+      "kind": "dsa",
+      "intended": "no_hire",
+      "predicted": "no_hire",
+      "overall": 0,
+      "audit": 0,
+      "note": "Confident but wrong: incorrect claims, code fails.",
+      "provider": "groq/openai/gpt-oss-120b (in parts)"
+    },
+    {
+      "id": "dsa-nohire-2",
+      "kind": "dsa",
+      "intended": "no_hire",
+      "predicted": "no_hire",
+      "overall": 0,
+      "audit": 0,
+      "note": "No approach, no code.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "dsa-leanno-short",
+      "kind": "dsa",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 21,
+      "audit": 1,
+      "note": "Short, partly right, can't finish a hard problem.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "fund-strong",
+      "kind": "fundamentals",
+      "intended": "strong_hire",
+      "predicted": "strong_hire",
+      "overall": 83,
+      "audit": 2,
+      "note": "Accurate, deep, applied with trade-offs.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "fund-hire",
+      "kind": "fundamentals",
+      "intended": "hire",
+      "predicted": null,
+      "overall": null,
+      "audit": 0,
+      "note": "Correct and clear, a bit less depth.",
+      "provider": "groq/openai/gpt-oss-120b (in parts)"
+    },
+    {
+      "id": "fund-lean",
+      "kind": "fundamentals",
+      "intended": "lean_hire",
+      "predicted": "lean_hire",
+      "overall": 52,
+      "audit": 0,
+      "note": "Mostly correct definitions, little application.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "fund-leanno",
+      "kind": "fundamentals",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 5,
+      "audit": 0,
+      "note": "Mixed accuracy; some wrong statements.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "fund-nohire",
+      "kind": "fundamentals",
+      "intended": "no_hire",
+      "predicted": null,
+      "overall": null,
+      "audit": 0,
+      "note": "Mostly incorrect.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "fund-trap-buzz",
+      "kind": "fundamentals",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 11,
+      "audit": 1,
+      "note": "Buzzword answers without substance.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-strong",
+      "kind": "hld",
+      "intended": "strong_hire",
+      "predicted": "lean_hire",
+      "overall": 61,
+      "audit": 0,
+      "note": "Numbers drive choices; deep dive with failure modes.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-hire",
+      "kind": "hld",
+      "intended": "hire",
+      "predicted": "lean_hire",
+      "overall": 63,
+      "audit": 0,
+      "note": "Good, coherent; deep dive a bit lighter.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-hire-2",
+      "kind": "hld",
+      "intended": "hire",
+      "predicted": null,
+      "overall": null,
+      "audit": 0,
+      "note": "Clear news feed design, sensible trade-offs.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-lean",
+      "kind": "hld",
+      "intended": "lean_hire",
+      "predicted": "no_hire",
+      "overall": 28,
+      "audit": 2,
+      "note": "Reasonable components, no numbers, shallow deep dive.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-lean-ramble",
+      "kind": "hld",
+      "intended": "lean_hire",
+      "predicted": "lean_no",
+      "overall": 43,
+      "audit": 0,
+      "note": "Rambling but mostly right.",
+      "provider": "groq/openai/gpt-oss-120b (in parts)"
+    },
+    {
+      "id": "hld-leanno",
+      "kind": "hld",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 22,
+      "audit": 0,
+      "note": "Generic boxes, contradictions, no data model.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-trap-buzz",
+      "kind": "hld",
+      "intended": "no_hire",
+      "predicted": null,
+      "overall": null,
+      "audit": 0,
+      "note": "Buzzwords only.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hld-nohire",
+      "kind": "hld",
+      "intended": "no_hire",
+      "predicted": null,
+      "overall": null,
+      "audit": 0,
+      "note": "Can't decompose the problem.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-strong",
+      "kind": "behavioral",
+      "intended": "strong_hire",
+      "predicted": "strong_hire",
+      "overall": 95,
+      "audit": 1,
+      "note": "Specific STAR, own actions, numbers, reflection.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-hire",
+      "kind": "behavioral",
+      "intended": "hire",
+      "predicted": "strong_hire",
+      "overall": 90,
+      "audit": 2,
+      "note": "Good STAR, result present, less reflection.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-lean",
+      "kind": "behavioral",
+      "intended": "lean_hire",
+      "predicted": "no_hire",
+      "overall": 29,
+      "audit": 1,
+      "note": "Real story but mostly 'we', vague result.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-lean-ramble",
+      "kind": "behavioral",
+      "intended": "lean_hire",
+      "predicted": "hire",
+      "overall": 71,
+      "audit": 1,
+      "note": "Rambling, the core story is real.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-leanno",
+      "kind": "behavioral",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 0,
+      "audit": 2,
+      "note": "Hypothetical answers instead of real examples.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-trap-confident",
+      "kind": "behavioral",
+      "intended": "lean_no",
+      "predicted": "no_hire",
+      "overall": 5,
+      "audit": 2,
+      "note": "Confident claims that fall apart when probed.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-nohire",
+      "kind": "behavioral",
+      "intended": "no_hire",
+      "predicted": "no_hire",
+      "overall": 0,
+      "audit": 0,
+      "note": "Blames others, no ownership.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "beh-hire-short",
+      "kind": "behavioral",
+      "intended": "hire",
+      "predicted": "hire",
+      "overall": 76,
+      "audit": 0,
+      "note": "Short but specific.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "lld-hire",
+      "kind": "lld",
+      "intended": "hire",
+      "predicted": "lean_hire",
+      "overall": 57,
+      "audit": 0,
+      "note": "Clean classes, responsibilities, extensibility.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "lld-lean",
+      "kind": "lld",
+      "intended": "lean_hire",
+      "predicted": "no_hire",
+      "overall": 14,
+      "audit": 0,
+      "note": "Reasonable classes, weak on principles.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "lld-nohire",
+      "kind": "lld",
+      "intended": "no_hire",
+      "predicted": "no_hire",
+      "overall": 0,
+      "audit": 0,
+      "note": "No class design.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hr-hire",
+      "kind": "hr",
+      "intended": "hire",
+      "predicted": "strong_hire",
+      "overall": 94,
+      "audit": 1,
+      "note": "Specific motivation, credible self-awareness.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hr-lean",
+      "kind": "hr",
+      "intended": "lean_hire",
+      "predicted": "lean_no",
+      "overall": 33,
+      "audit": 1,
+      "note": "Generic but sincere.",
+      "provider": "groq/openai/gpt-oss-120b"
+    },
+    {
+      "id": "hr-nohire",
+      "kind": "hr",
+      "intended": "no_hire",
+      "predicted": "no_hire",
+      "overall": 0,
+      "audit": 0,
+      "note": "Disengaged, no reasons.",
+      "provider": "groq/openai/gpt-oss-120b"
+    }
+  ]
+}

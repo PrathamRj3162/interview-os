@@ -4,7 +4,7 @@ import { generateObject, type ChatMessage } from "@/lib/ai";
 import { streamChat, splitMeta, spokenFilter, META } from "@/lib/ai/live";
 import { untrusted } from "@/lib/ai/json";
 import { PERSONAS, KINDS, KIND_FOCUS, RUBRICS, DIFFICULTIES, CHARACTERS, TIERS, type KindId, type PersonaId, type Difficulty } from "./config";
-import { pairTurns, communicationStats, type Turn } from "./analysis";
+import { pairTurns, communicationStats, gradableText, type Turn } from "./analysis";
 import { anchorsFor, designLevel, isCore, weightOf, DESIGN_LEVEL_LABEL, type Anchors, type DesignLevel } from "./rubric";
 import type { ExtensionDiff, StaticFacts } from "@/lib/mc/analysis";
 import { verifyKeyPointClaims } from "@/lib/learn/keypoints";
@@ -376,6 +376,8 @@ export type InterviewReport = {
   scorecard?: Scorecard;
   audit?: { id: string; name: string; from: number; to: number; reason: string }[];
   fluffCut?: number;
+  /** True when the second check couldn't run (AI busy), so scores may be slightly higher than usual. */
+  auditSkipped?: boolean;
   /** Facts from code: stated vs reference complexity and the timed worst-case result. */
   complexity?: ComplexityCheck;
   /** Model answers only from verified content (bank reference approaches, lesson answers). */
@@ -559,7 +561,7 @@ const shotFor = (kind: string) => FEW_SHOT[["hld", "lld"].includes(kind) ? "desi
 const auditSchema = z.object({ downgrades: z.array(z.object({ id: z.string().max(40), to: z.coerce.number().int().min(1).max(4), reason: z.string().max(300) })).catch([]).default([]) });
 
 /** Second pass: an auditor that may only LOWER a category by one level when its quotes don't support the score. */
-async function auditCategories(kind: string, cats: ReportCategory[]): Promise<AuditClaim[]> {
+async function auditCategories(kind: string, cats: ReportCategory[]): Promise<AuditClaim[] | null> {
   if (process.env.AI_EVAL_NO_AUDIT === "1") return [];
   const ai = cats.filter((c) => c.source === "ai" && c.score != null);
   if (!ai.length) return [];
@@ -570,20 +572,20 @@ async function auditCategories(kind: string, cats: ReportCategory[]): Promise<Au
       { role: "user", content: untrusted("scored_categories", `${kind} round\n${lines.join("\n")}`) },
     ], { temperature: 0.1, maxTokens: 800 });
     return r.data.downgrades;
-  } catch { return []; }
+  } catch { return null; } // the check didn't run: the report says so
 }
 
 export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[], ctx: EvaluationContext): Promise<InterviewReport> {
   const pairs = pairTurns(turns);
   const rubric = RUBRICS[iv.kind].filter((r) => !ctx.mc?.exclude.includes(r.id));
-  const candTurns = turns.filter((t) => t.role === "candidate").map((t) => ({ content: t.content, board: t.board ?? null, created_at: t.created_at ?? iv.started_at }));
+  const candTurns = turns.filter((t) => t.role === "candidate").map((t) => ({ content: gradableText(t.content), board: t.board ?? null, created_at: t.created_at ?? iv.started_at }));
   const isDesign = iv.kind === "hld";
   const level = designLevel(iv.difficulty);
   const anchorsOf = (id: string) => anchorsFor(id, { kind: iv.kind, level });
   const comm = communicationStats(pairs.map((p) => p.answer));
 
   const transcript = pairs.map((p) =>
-    `Q${p.index}: ${p.question}\nA${p.index}: ${p.answer}${p.code && !ctx.code ? `\n[Code]\n${p.code.slice(0, 6000)}` : ""}${p.board ? `\n[Whiteboard at this answer]\n${p.board.slice(0, 4000)}` : ""}`,
+    `Q${p.index}: ${p.question}\nA${p.index}: ${gradableText(p.answer)}${p.code && !ctx.code ? `\n[Code]\n${p.code.slice(0, 6000)}` : ""}${p.board ? `\n[Whiteboard at this answer]\n${p.board.slice(0, 4000)}` : ""}`,
   ).join("\n\n");
 
   const rubricLines = rubric.flatMap((r) => {
@@ -694,7 +696,8 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     c.fix = fx.text || (c.score != null && c.score < 4 ? `Next level: ${c.anchors[c.score]}` : "");
   }
   // Two-pass evaluation: the auditor can only lower AI-scored categories, one level at most, with a reason.
-  const audit = applyAudit(categories, await auditCategories(iv.kind, categories));
+  const claims = await auditCategories(iv.kind, categories);
+  const audit = applyAudit(categories, claims ?? []);
   for (const a of audit.applied) {
     const c = categories.find((x) => x.id === a.id)!;
     c.score = a.to; c.anchor = c.anchors[a.to - 1];
@@ -763,7 +766,7 @@ export async function evaluateInterview(iv: InterviewRow, turns: TimedTurnRow[],
     categories,
     questions,
     strengths: strengths.list, weaknesses: weaknesses.list, mistakes: data.mistakes, missed_concepts: data.missed_concepts,
-    scorecard, audit: audit.applied, fluffCut,
+    scorecard, audit: audit.applied, fluffCut, ...(claims ? {} : { auditSkipped: true }),
     priorities: data.drills.map((d) => ({ topic: d.title, why: oneThing ? `Your weakest area was ${oneThing.name.toLowerCase()}.` : "", action: d.how, kind: d.kind })),
     communication: { ...comm, comment: data.communication_comment },
     ...(code && notes ? { code: { language: code.language, source: code.source, notes: notes.notes, dropped: notes.dropped } } : {}),
