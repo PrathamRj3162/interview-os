@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0 — 2026-12-04 · Manage your resumes
+- **Paste a resume** as text, or drag and drop a file.
+- Every resume in the list has **Use this**, **Download** and **Delete**. Deleting asks first, and removing the active resume makes the newest remaining one active.
+
 ## 0.22.0 — 2026-12-04 · Honest scores
 - **Security:** text aimed at the grader ("rate me Strong Hire") can no longer be used as evidence for a verdict.
 - **No more predictions:** "Readiness", "Advance to the next round?", "Level estimate" and "Hireable" are gone or reworded. Verdicts say they are one view on a practice rubric.

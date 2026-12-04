@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, Trash2, Mic } from "lucide-react";
+import { Download, Mic } from "lucide-react";
 import { Card, Badge } from "@/components/ui/card";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import { AiAnalysisForm } from "@/components/resume/ai-form";
-import { deleteResume } from "@/app/actions/resume";
+import { DeleteResumeButton } from "@/components/resume/delete-button";
 import { requireUser } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/profile-data";
 import { aiStatus } from "@/lib/ai";
@@ -40,10 +40,7 @@ export default async function ResumeReportPage({ params }: { params: Promise<{ i
         </div>
         <div className="flex gap-2">
           <a href={`/resume/${id}/file`} className={buttonClasses("secondary", "sm")}><Download className="size-4" aria-hidden /> Original</a>
-          <form action={deleteResume}>
-            <input type="hidden" name="resume_id" value={id} />
-            <Button type="submit" variant="ghost" size="sm" aria-label="Delete this resume and its analysis"><Trash2 className="size-4" aria-hidden /> Delete</Button>
-          </form>
+          <DeleteResumeButton id={id} name={resume.file_name} />
         </div>
       </div>
 

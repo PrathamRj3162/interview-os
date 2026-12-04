@@ -71,6 +71,44 @@ test("resume: rejects invalid files, analyses a real PDF, generates verbatim cla
   await expect(claims.first().locator("ol li").first()).toBeVisible();
 });
 
+test("resumes: paste another, switch the active one, download and delete with a confirmation", async ({ page }) => {
+  await login(page);
+  await page.goto("/resume");
+  await page.waitForLoadState("networkidle");
+  const rows = page.getByTestId("resume-row");
+  const before = await rows.count();
+  await page.getByRole("tab", { name: "Paste text" }).click();
+  await page.getByLabel("Resume text").fill("Too short");
+  await page.getByRole("button", { name: "Save and analyse" }).click();
+  await expect(page.getByText("That's too short to analyse.")).toBeVisible();
+  await page.getByLabel("Name (optional)").fill("Backend resume");
+  await page.getByLabel("Resume text").fill("Asha Rao\nExperience\nBuilt a payments API in Python and PostgreSQL that handles 2,000 requests a minute.\n".repeat(6));
+  await page.getByRole("button", { name: "Save and analyse" }).click();
+  await expect(page).toHaveURL(/\/resume\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await expect(page.getByText("How the score was calculated")).toBeVisible();
+  const text = await page.request.get(`${page.url()}/file`);
+  expect(await text.text()).toContain("payments API");
+
+  await page.goto("/resume");
+  await page.waitForLoadState("networkidle");
+  await expect(rows).toHaveCount(before + 1);
+  const pasted = rows.filter({ hasText: "Backend resume" });
+  await expect(pasted.getByText("Active", { exact: true })).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/resume.png` });
+  const other = rows.filter({ hasNotText: "Backend resume" }).first();
+  await other.getByRole("button", { name: /^Use / }).click();
+  await expect(other.getByText("Active", { exact: true })).toBeVisible();
+  await expect(pasted.getByText("Active", { exact: true })).toHaveCount(0);
+
+  await pasted.getByRole("button", { name: "Delete Backend resume" }).click();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/resume-delete.png` });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(pasted).toHaveCount(1);
+  await pasted.getByRole("button", { name: "Delete Backend resume" }).click();
+  await page.getByRole("button", { name: "Delete resume", exact: true }).click();
+  await expect(rows).toHaveCount(before);
+});
+
 test("interview: text mock interview → evidence-based report → tasks on dashboard", async ({ page }) => {
   await login(page);
   await page.goto("/interview/new?kind=project");
